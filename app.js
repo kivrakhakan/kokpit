@@ -752,7 +752,11 @@
   // Destek talebindeki kişi kim? Kabul edilmiş şoför (eklenti telefonla eşleştirir, t.sofor_no) / aday (bekleyen başvuru) / üye
   const tel10 = (s) => (String(s || '').replace(/\D/g, '').match(/5\d{9}$/) || [''])[0];
   function kimlik(t, basv) {
-    const b = (basv || []).find((x) => ayni(x.ad, t.ad) || (t.tel && tel10(x.telefon) === t.tel));
+    // Önce telefon (son 10 hane); isim yalnızca ad doluysa ve tek aday varsa (aynı adlı iki kişi karışmasın)
+    const liste = basv || [];
+    const tt = tel10(t.tel);
+    const adlar = String(t.ad || '').trim() ? liste.filter((x) => ayni(x.ad, t.ad)) : [];
+    const b = (tt && liste.find((x) => tel10(x.telefon) === tt)) || (adlar.length === 1 ? adlar[0] : undefined);
     if (t.sofor_no) return { tur: 'sofor', b: b, yazi: '✅ Kabul edilmiş şoför #' + t.sofor_no };
     if (b) return { tur: 'aday', b: b, yazi: '🕓 Aday · başvuru #' + b.no + ' incelemede' };
     if (t.red) return { tur: 'red', b: null, yazi: '⛔ ' + (/Çıkar/i.test(t.red.durum) ? 'Şoförlükten çıkarıldı' : 'Başvurusu reddedildi') + ' · başvuru #' + t.red.no };
@@ -766,7 +770,10 @@
     const metin = kucuk(kisi.map((m) => m.metin).join(' '));
     const konu = kucuk(t.konu);
     const sonKisa = kisi.length > 1 && /^[\s?.!]+$/.test(kisi[kisi.length - 1].metin);   // "?", "?????" gibi hatırlatma
-    const var_ = (...k) => k.some((x) => metin.includes(x));
+    // Sözcük başında eşleşir ("Kartal" içindeki "kart" sayılmaz); sonda '$' olan anahtar sözcük sonunda da biter
+    const HARF = 'a-zçğıöşü0-9';
+    const kacir = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const var_ = (...k) => k.some((x) => new RegExp('(^|[^' + HARF + '])' + kacir(x.replace(/\$$/, '')) + (x.endsWith('$') ? '(?![' + HARF + '])' : '')).test(metin));
     const kim = kimlik(t, basv);
     const basvurusu = kim.b;
     let govde;
@@ -822,15 +829,15 @@
       govde = 'Üyeliğinizi tamamlamanıza yardımcı olalım. Hangi adımda takıldığınızı yazar mısınız? Uygulamayı yolcu olarak mı kullanmak istiyorsunuz, yoksa şoför olarak mı çalışmak istiyorsunuz? Buna göre size adım adım yol gösterelim.';
     } else if (var_('gecik', 'gelmedi', 'bekledim') && var_('iade', 'ücret', 'para')) {
       govde = 'Yaşadığınız gecikme için özür dileriz. Yolculuğun tarih ve saatini yazarsanız şoförümüzle görüşüp ücret iadesi talebinizi inceleyecek ve en kısa sürede size dönüş yapacağız.';
-    } else if (var_('ödeme', 'ücret', 'para', 'iade', 'kart', 'iban', 'fatura', 'çekildi', 'tahsil')) {
+    } else if (var_('ödeme', 'ücret', 'para', 'iade', 'kart$', 'kartı', 'kartla', 'kartta', 'karttan', 'iban', 'fatura', 'çekildi', 'tahsil')) {
       govde = 'Ödemenizle ilgili kontrol yapıyoruz. Ödemenin tarihini ve tutarını, varsa dekontunu yazarsanız konuyu hızlıca sonuçlandırırız.';
     } else if (var_('iptal')) {
       govde = 'İptal talebinizi aldık. Yolculuğun tarih ve saatini yazarsanız işlemi hemen yapıp size bilgi verelim.';
-    } else if (var_('gelmedi', 'gecik', 'bekledim', 'bekliyorum', 'nerede', 'ulaşamadım', 'kaba', 'şikayet')) {
+    } else if (var_('gelmedi', 'gecik', 'bekledim', 'bekliyorum', 'nerede', 'ulaşamadım', 'kaba$', 'kabay', 'kabal', 'şikayet')) {
       govde = 'Yaşadığınız durum için özür dileriz. Yolculuğun tarih ve saatini yazarsanız şoförümüzle görüşüp en kısa sürede size dönüş yapacağız.';
     } else if (var_('hata', 'açılmıyor', 'giriş', 'şifre', 'çalışmıyor', 'kod', 'sms', 'uygulama', 'teknik', 'donuyor')) {
       govde = 'Sorunu çözmek için uygulamayı güncelleyip yeniden açmayı deneyebilir misiniz? Devam ederse telefonunuzun modelini ve gördüğünüz hata mesajını (mümkünse ekran görüntüsüyle) yazarsanız hemen ilgileniriz.';
-    } else if (var_('sil', 'kapat')) {
+    } else if (var_('sil$', 'silin', 'silme', 'sildir', 'silebil', 'kapat')) {
       govde = 'Hesabınızla ilgili talebinizi aldık. İşlemi güvenle yapabilmemiz için hesabınızda kayıtlı telefon numarasını yazar mısınız?';
     } else if (var_('teşekkür', 'sağol', 'tamam', 'eyvallah')) {
       govde = 'Rica ederiz, iyi yolculuklar dileriz.';
@@ -1298,15 +1305,15 @@
   // komutlar değişince çağrılır: bekleyen arama bittiyse sonucu oku
   async function kayitKontrol() {
     if (!KY.bekleyen) return;
-    const k = S.komutlar.find((x) => x.id === KY.bekleyen);
-    if (!k || k.durum === 'bekliyor') return;
     const id = KY.bekleyen;
+    // Son 10 komutun dışına düşmüş olabilir; doğrudan id ile sorulur
+    const { data: k } = await S.db.from('komutlar').select('durum,mesaj,veri').eq('id', id).maybeSingle();
+    if (!k || k.durum === 'bekliyor' || KY.bekleyen !== id) return;
     KY.bekleyen = null;
     clearTimeout(KY.zamanlayici);
     if (KY.el) KY.el.querySelector('#kyAra').disabled = false;
     if (k.durum === 'hata') { KY.el.querySelector('#kySonuc').innerHTML = '<div class="bos">Aranamadı: ' + esc(k.mesaj || 'bilinmeyen hata') + '</div>'; return; }
-    const { data } = await S.db.from('komutlar').select('veri').eq('id', id).maybeSingle();
-    KY.sonuc = (data && data.veri) || { kayitlar: [] };
+    KY.sonuc = k.veri || { kayitlar: [] };
     kayitSonucCiz();
   }
   function kucukTr(s) { return String(s || '').toLocaleLowerCase('tr-TR'); }
@@ -1455,7 +1462,8 @@
     }
     const kayit = Object.assign({ kim: S.ekip.ad }, k);
     const { error } = await S.db.from('komutlar').insert(kayit);
-    if (error) { bildir('Gönderilemedi: ' + error.message); if (btn) btn.disabled = false; return; }
+    // 23505: komut_tek dizini (aynı işe ikinci bekleyen komut)
+    if (error) { bildir(error.code === '23505' ? 'Bu iş için zaten bekleyen bir komut var' : 'Gönderilemedi: ' + error.message); if (btn) btn.disabled = false; return; }
     bildir(k.tur === 'ata' ? ad + ' için atama gönderildi, bilgisayar yapıyor…' : k.tur === 'bildirim' ? ad + ' için bildirim sıraya alındı, bilgisayar gönderiyor…' : k.tur === 'destek_cevap' ? ad + ' için cevap gönderiliyor…' : k.tur === 'hesap_karar' ? ad + ': ' + (k.metin === 'pasife_al' ? 'hesap pasife alınıyor' : 'talep reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'sos_durum' ? ad + ': "' + k.metin + '" gönderildi, bilgisayar yapıyor…' : k.tur === 'gordum' ? 'Alarm susturuluyor…' : 'Ekibe bildirildi');
     if (Date.now() - S.guncelleme > C.bayatSn * 1000) bildir('Uyarı: şu an veri gelmiyor, işlemi yapacak açık bilgisayar olmayabilir.');
     komutlariYukle();
@@ -1467,7 +1475,8 @@
     ciz();
   }
   async function komutlariYukle() {
-    const { data } = await S.db.from('komutlar').select('*').order('olusturma', { ascending: false }).limit(10);
+    // veri (arama sonucu, büyük) listede kullanılmaz; yalnızca kayitKontrol id ile okur
+    const { data } = await S.db.from('komutlar').select('id,tur,ilan_tipi,ilan_id,sofor_id,kim,durum,mesaj,olusturma,bitis,metin').order('olusturma', { ascending: false }).limit(10);
     const once = S.komutlar;
     S.komutlar = data || [];
     // Benim attığım komutun sonucu geldiyse haber ver
