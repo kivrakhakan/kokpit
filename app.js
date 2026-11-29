@@ -420,11 +420,16 @@
     const skOku = sk && sk.at ? ' · ' + once(sk.at) + ' okundu' : '';
     if (ehl.length) {
       h += '<div class="kart"><h2>Ehliyet yenileme <span>' + ehl.length + ' onay bekliyor</span></h2>';
+      const yon = S.ekip && S.ekip.rol === 'yonetici';
       ehl.forEach((x) => {
-        h += '<a class="satir yap" href="' + ADMIN + 'admin/soforler" target="_blank" rel="noopener">' + ik('belge') + '<div class="ad">' + esc(x.ad || 'Şoför') +
-          '<small>#' + esc(x.no) + ' · ' + esc(x.mevcut || '?') + ' → <b>' + esc(x.yeni || '?') + '</b> · talep ' + esc(x.talep || '') + '</small></div><span class="ok">›</span></a>';
+        const kom = S.komutlar.find((k) => k.tur === 'ehliyet_karar' && String(k.ilan_id) === String(x.no) && k.durum === 'bekliyor');
+        h += '<div class="hsil-satir"><a class="satir yap" href="' + ADMIN + 'admin/soforler" target="_blank" rel="noopener">' + ik('belge') + '<div class="ad">' + esc(x.ad || 'Şoför') +
+          '<small>#' + esc(x.no) + ' · ' + esc(x.mevcut || '?') + ' → <b>' + esc(x.yeni || '?') + '</b> · talep ' + esc(x.talep || '') + '</small></div><span class="ok">›</span></a>' +
+          (kom ? '<span class="rozet r-gri">işleniyor…</span>'
+            : yon && /^\d+$/.test(String(x.no)) ? '<div class="ikili"><button class="btn" data-ek="' + esc(x.no) + '" data-ekk="onayla" data-eka="' + esc(x.ad || 'Şoför') + '">Onayla</button>' +
+              '<button class="btn kirmizi" data-ek="' + esc(x.no) + '" data-ekk="reddet" data-eka="' + esc(x.ad || 'Şoför') + '">Reddet</button></div>' : '') + '</div>';
       });
-      h += '<div class="bos" style="padding-top:6px">Onay ve red sitede yapılır; satıra dokununca açılır.</div></div>';
+      h += '<div class="bos" style="padding-top:6px">' + (yon ? 'Belgeyi görmek için satıra dokunun, sitede açılır.' : 'Onay ve red yönetici yetkisi ister; satıra dokununca site açılır.') + '</div></div>';
     }
     // Şoför kayıtları (soforbey.com /admin/soforler): eksik belgeler önce. Kullanıcı isteğiyle sekmenin üstünde (başvuruların altında kalıyordu)
     const kay = sk && Array.isArray(sk.kayitlar) ? sk.kayitlar : [];
@@ -532,10 +537,30 @@
     if (son.length) {
       h += '<div class="kart"><h2>Son işlemler</h2>';
       son.forEach((k) => {
-        const ne = k.tur === 'ata' ? 'şoför atama' : k.tur === 'bildirim' ? 'uygulama bildirimi: ' + esc(String(k.metin || '').split('\n')[0]) : k.tur === 'sos_durum' ? 'SOS #' + esc(k.ilan_id) + ' → ' + esc(k.metin || '') : k.tur === 'gordum' ? '"Gördüm"' : k.tur === 'destek_cevap' ? 'destek cevabı #' + esc(k.ilan_id) : k.tur === 'hesap_karar' ? 'hesap silme #' + esc(k.ilan_id) + (k.metin === 'pasife_al' ? ' → pasife al' : ' → reddet') : '"İlgileniyorum"';
+        const ne = k.tur === 'ata' ? 'şoför atama' : k.tur === 'bildirim' ? 'uygulama bildirimi: ' + esc(String(k.metin || '').split('\n')[0]) : k.tur === 'sos_durum' ? 'SOS #' + esc(k.ilan_id) + ' → ' + esc(k.metin || '') : k.tur === 'gordum' ? '"Gördüm"' : k.tur === 'destek_cevap' ? 'destek cevabı #' + esc(k.ilan_id) : k.tur === 'hesap_karar' ? 'hesap silme #' + esc(k.ilan_id) + (k.metin === 'pasife_al' ? ' → pasife al' : ' → reddet') : k.tur === 'ehliyet_karar' ? 'ehliyet #' + esc(k.ilan_id) + (k.metin === 'onayla' ? ' → onayla' : ' → reddet') : '"İlgileniyorum"';
         const sonuc = k.durum === 'tamam' ? '✅' : k.durum === 'hata' ? '❌ ' + esc(k.mesaj || '') : '⏳ bekliyor';
         h += '<div class="kom"><b>' + esc(k.kim) + '</b> · ' + ne + ' · ' + trSaat(Date.parse(k.olusturma)) + ' · ' + sonuc + '</div>';
       });
+      h += '</div>';
+    }
+    // Ekip (yalnız yönetici, 2026-11-29): kişi ekle / çıkar. Kurallar bulutta da var (kendini ve son yöneticiyi çıkaramaz).
+    if (S.ekip && S.ekip.rol === 'yonetici' && !DEMO) {
+      h += '<div class="kart" id="ekipKart"><button class="satir yap" id="ekipAc" aria-expanded="' + !!S.ekipAc + '">' + ik('sofor') + '<div class="ad">Ekip<small>Kokpit\'e kimler girebilir, ekle / çıkar</small></div><span class="ok">' + (S.ekipAc ? '⌃' : '›') + '</span></button>';
+      if (S.ekipAc) {
+        if (!S.ekipListe) h += '<div class="bos">Yükleniyor…</div>';
+        (S.ekipListe || []).forEach((x) => {
+          const ben = String(x.email).toLowerCase() === String((S.kul && S.kul.email) || '').toLowerCase();
+          h += '<div class="hsil-satir"><div class="ad">' + esc(x.ad) + (ben ? ' <small style="display:inline">(siz)</small>' : '') +
+            '<small>' + esc(x.email) + ' · ' + (x.rol === 'yonetici' ? 'Yönetici' : 'Üye') + ' · ' + (x.bildirim || 0) + ' bildirim cihazı · ' + (x.cihaz || 0) + ' Android</small></div>' +
+            (ben ? '' : '<button class="btn kirmizi" data-ekc="' + esc(x.email) + '" data-ekca="' + esc(x.ad) + '">Ekipten çıkar</button>') + '</div>';
+        });
+        h += '<div class="ekip-ekle" style="display:grid;gap:6px;margin-top:10px">' +
+          '<input id="ekE" type="email" placeholder="E-posta" autocomplete="off" aria-label="E-posta">' +
+          '<input id="ekA" type="text" placeholder="Ad (Kokpit\'te görünür)" maxlength="30" aria-label="Ad">' +
+          '<select id="ekR" aria-label="Rol"><option value="uye">Üye</option><option value="yonetici">Yönetici</option></select>' +
+          '<button class="btn" id="ekEkle">+ Ekibe ekle</button>' +
+          '<small class="alt">Eklenen kişi bu e-postayla Kokpit\'e kayıt olup girer. Çıkarılan kişinin girişi, bildirimleri ve telefondaki izlemesi hemen kapanır.</small></div>';
+      }
       h += '</div>';
     }
     h += '<div class="kart"><button class="satir yap" id="turAc">' + ik('ara') + '<div class="ad">Kokpit\'i tanı<small>Hangi bölüm ne işe yarar, 1 dakikalık tur</small></div><span class="ok">›</span></button></div>';
@@ -589,6 +614,36 @@
         const pas = b.dataset.hkk === 'pasife_al', ad = b.dataset.hka;
         if (!confirm(pas ? ad + ' adlı üyenin hesabı pasife alınsın mı?\n\nHesap silinmez, pasife alınır. Üye uygulamaya giremez.' : ad + ' adlı üyenin hesap silme talebi reddedilsin mi?')) return;
         komutGonder({ tur: 'hesap_karar', ilan_id: String(b.dataset.hk), metin: b.dataset.hkk }, b, ad);
+      };
+    });
+    if ($('ekipAc')) $('ekipAc').onclick = () => { S.ekipAc = !S.ekipAc; ciz(); if (S.ekipAc) ekipYukle(); };
+    document.querySelectorAll('[data-ekc]').forEach((b) => {
+      b.onclick = async () => {
+        const ad = b.dataset.ekca;
+        if (!confirm(ad + ' ekipten çıkarılsın mı?\n\nKokpit girişi, telefon bildirimleri ve telefondaki izlemesi hemen kapanır.')) return;
+        if (prompt('Onaylamak için kişinin adını yazın: ' + ad) !== ad) { bildir('Ad eşleşmedi, çıkarılmadı'); return; }
+        b.disabled = true;
+        const { error } = await S.db.rpc('ekip_cikar', { p_email: b.dataset.ekc });
+        if (error) { bildir('Çıkarılamadı: ' + error.message); b.disabled = false; return; }
+        bildir(ad + ' ekipten çıkarıldı');
+        ekipYukle();
+      };
+    });
+    if ($('ekEkle')) $('ekEkle').onclick = async () => {
+      const e = $('ekE').value.trim(), a = $('ekA').value.trim(), r = $('ekR').value;
+      if (!e || !a) { bildir('E-posta ve ad gerekli'); return; }
+      if (!confirm(a + ' (' + e + ') ' + (r === 'yonetici' ? 'YÖNETİCİ' : 'üye') + ' olarak ekibe eklensin mi?' + (r === 'yonetici' ? '\n\nYönetici başkalarını ekleyip çıkarabilir.' : ''))) return;
+      $('ekEkle').disabled = true;
+      const { error } = await S.db.rpc('ekip_ekle', { p_email: e, p_ad: a, p_rol: r });
+      if (error) { bildir('Eklenemedi: ' + error.message); $('ekEkle').disabled = false; return; }
+      bildir(a + ' ekibe eklendi');
+      ekipYukle();
+    };
+    document.querySelectorAll('[data-ek]').forEach((b) => {
+      b.onclick = () => {
+        const on = b.dataset.ekk === 'onayla', ad = b.dataset.eka;
+        if (!confirm(on ? ad + ' adlı şoförün yeni ehliyeti onaylansın mı?\n\nÖnce belgeyi sitede kontrol ettiğinizden emin olun.' : ad + ' adlı şoförün ehliyet yenilemesi reddedilsin mi?')) return;
+        komutGonder({ tur: 'ehliyet_karar', ilan_id: String(b.dataset.ek), metin: b.dataset.ekk }, b, ad);
       };
     });
     document.querySelectorAll('[data-sos]').forEach((b) => {
@@ -984,6 +1039,18 @@
     if (!error || error.code === '23505') { S.bildirim = 'acik'; ciz(); }
   }
   window.addEventListener('sb-expo-token', expoKaydet);
+  // APK 1.10: telefonun izleme servisi için cihaza özel anahtar. Uygulama "anahtar gerek" deyince giriş yapan kişi adına alınır.
+  // Kişi ekipten çıkarılınca anahtarı bulutta kendiliğinden geçersiz olur.
+  let anahtarIstendi = false;
+  async function cihazAnahtar() {
+    if (!window.SB_ANAHTAR_GEREK || anahtarIstendi || !S.ekip || !S.db || !window.ReactNativeWebView) return;
+    anahtarIstendi = true;
+    const { data, error } = await S.db.rpc('cihaz_kaydet', { cihaz: (window.SB_CIHAZ || 'Android').slice(0, 60) });
+    if (error || !data) { anahtarIstendi = false; return; }
+    window.SB_ANAHTAR_GEREK = false;
+    window.ReactNativeWebView.postMessage(JSON.stringify({ tip: 'anahtar', anahtar: data }));
+  }
+  window.addEventListener('sb-anahtar-gerek', cihazAnahtar);
   async function bildirimDurum() {
     if (window.ReactNativeWebView || C.uygulama) { if (window.SB_EXPO_TOKEN) await expoKaydet(); return window.SB_EXPO_TOKEN ? 'acik' : 'yok'; }
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1452,6 +1519,12 @@
   }
 
   /* ---------------- bulut işlemleri ---------------- */
+  async function ekipYukle() {
+    const { data, error } = await S.db.rpc('ekip_listesi');
+    if (error) { bildir('Ekip okunamadı: ' + error.message); return; }
+    S.ekipListe = data || [];
+    ciz();
+  }
   async function komutGonder(k, btn, ad) {
     if (btn) btn.disabled = true;
     if (DEMO) {
@@ -1464,7 +1537,7 @@
     const { error } = await S.db.from('komutlar').insert(kayit);
     // 23505: komut_tek dizini (aynı işe ikinci bekleyen komut)
     if (error) { bildir(error.code === '23505' ? 'Bu iş için zaten bekleyen bir komut var' : 'Gönderilemedi: ' + error.message); if (btn) btn.disabled = false; return; }
-    bildir(k.tur === 'ata' ? ad + ' için atama gönderildi, bilgisayar yapıyor…' : k.tur === 'bildirim' ? ad + ' için bildirim sıraya alındı, bilgisayar gönderiyor…' : k.tur === 'destek_cevap' ? ad + ' için cevap gönderiliyor…' : k.tur === 'hesap_karar' ? ad + ': ' + (k.metin === 'pasife_al' ? 'hesap pasife alınıyor' : 'talep reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'sos_durum' ? ad + ': "' + k.metin + '" gönderildi, bilgisayar yapıyor…' : k.tur === 'gordum' ? 'Alarm susturuluyor…' : 'Ekibe bildirildi');
+    bildir(k.tur === 'ata' ? ad + ' için atama gönderildi, bilgisayar yapıyor…' : k.tur === 'bildirim' ? ad + ' için bildirim sıraya alındı, bilgisayar gönderiyor…' : k.tur === 'destek_cevap' ? ad + ' için cevap gönderiliyor…' : k.tur === 'hesap_karar' ? ad + ': ' + (k.metin === 'pasife_al' ? 'hesap pasife alınıyor' : 'talep reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'ehliyet_karar' ? ad + ': ehliyet ' + (k.metin === 'onayla' ? 'onaylanıyor' : 'reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'sos_durum' ? ad + ': "' + k.metin + '" gönderildi, bilgisayar yapıyor…' : k.tur === 'gordum' ? 'Alarm susturuluyor…' : 'Ekibe bildirildi');
     if (Date.now() - S.guncelleme > C.bayatSn * 1000) bildir('Uyarı: şu an veri gelmiyor, işlemi yapacak açık bilgisayar olmayabilir.');
     komutlariYukle();
   }
@@ -1515,6 +1588,7 @@
     karneYukle();
     if (location.hash === '#karne') setTimeout(karneAc, 800);
     bildirimDurum().then((d) => { S.bildirim = d; ciz(); });
+    cihazAnahtar().catch(() => {});
     S.db.channel('kokpit')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'basvuru_takip' }, () => tikleriYukle())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'karne_okuma' }, () => karneYukle())
