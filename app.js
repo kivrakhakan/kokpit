@@ -67,6 +67,7 @@
       '<g transform="translate(18 14) scale(.85)">' + kep + yuz + '<use href="#m-govde"/></g></svg>';
   };
   const maskotBos = (poz, baslik, alt) => '<div class="maskot-bos">' + maskot(poz) + '<b>' + esc(baslik) + '</b>' + (alt ? '<span>' + esc(alt) + '</span>' : '') + '</div>';
+  const ALAN_BITIS = Date.parse('2027-08-10T23:59:00+03:00');   // soforbey.com alan adı son günü
   const ik = (ad) => '<svg class="ik" aria-hidden="true"><use href="#i-' + ad + '"/></svg>'; // yazı içi ikon (eski emojilerin yerine)
   let bildTimer = 0;
   function bildir(t) {
@@ -221,6 +222,7 @@
       (window.ReactNativeWebView ? '<button class="ikonbtn" id="bildAyar" title="Bildirim ayarları" aria-label="Bildirim ayarları">' + ikon('zil') + '</button>' : '') +
       (DEMO ? '' : '<button class="ikonbtn" id="cikis" title="Çıkış" aria-label="Çıkış">' + ikon('cikis') + '</button>') + '</header>' +
       (sosList.length && S.sekme !== 'talep' && !(S.sekme === 'ozet' && sosList.some((x) => x.durum !== 'İnceleniyor' && x.durum !== 'Çözüldü')) ? '<a class="sos-bant" href="#" data-sekme="talep">' + ikon('uyari') + (sosList.length > 1 ? sosList.length + ' SOS bildirimi var' : 'SOS bildirimi var') + '<u>Aç</u></a>' : '') +
+      (ALAN_BITIS - now < 30 * 86400000 ? '<a class="sos-bant" href="#" data-sekme="ozet">' + ikon('uyari') + 'soforbey.com alan adı ' + (ALAN_BITIS > now ? Math.ceil((ALAN_BITIS - now) / 86400000) + ' gün içinde bitiyor' : 'SÜRESİ DOLDU') + '<u>Yenile</u></a>' : '') +
       '</div>';
 
     // Yenilikler: panel güncellenince her telefonda bir kez (Tamam'a basılana kadar) görünür.
@@ -330,6 +332,10 @@
     if (S.karne && S.ekip && S.karne.okuyanlar.indexOf(S.ekip.ad) === -1) yap.unshift(['karne', 'Haftalık rapor hazır: okuyup "Okudum" de', '#karne']);
     const bakilmamis = basv.filter((b) => !S.tikler[String(b.no)]).length;
     if (bakilmamis) yap.push(['belge', bakilmamis + ' şoför başvurusuna henüz bakılmadı', 'admin/sofor-basvurulari']);
+    // Alan adı (soforbey.com) bitişi 10.08.2027 (kullanıcı, 2026-12-04). Yenilenince ALAN_BITIS'i yeni tarihe çek.
+    // 90 gün kala listede, 30 gün kala listenin başında ve her sekmede kırmızı şerit.
+    const alanGun = Math.ceil((ALAN_BITIS - now) / 86400000);
+    if (alanGun <= 90) yap[alanGun <= 30 ? 'unshift' : 'push'](['uyari', alanGun > 0 ? 'soforbey.com alan adının süresi ' + alanGun + ' gün sonra bitiyor (10 Ağustos 2027): yenileyin' : 'soforbey.com alan adının SÜRESİ DOLDU: hemen yenileyin', '#ozet']);
     if (yap.length) {
       h += '<div class="kart"><h2>Kontrol et <span>' + yap.length + ' iş</span></h2>' + yap.map((y) =>
         (y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') + ik(y[0]) + '<div class="ad">' + esc(y[1]) + '</div><span class="ok">›</span></a>').join('') + '</div>';
