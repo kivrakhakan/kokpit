@@ -1321,6 +1321,8 @@
     if (PO.el) poCiz();
     if (S.sekme !== 'post') ciz();   // üstteki simgede yeni sayısı güncellensin
   }
+  const poVideo = (yol) => /\.(mp4|mov|webm)$/i.test(yol);
+  const PO_TUR = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
   const poUrl = (yol) => S.db.storage.from('post-onay').getPublicUrl(yol).data.publicUrl;
   const poBenim = (id) => PO.oylar.find((o) => o.foto === id && o.kim === S.ekip.ad) || {};
   function poSonuc(id) {
@@ -1357,15 +1359,19 @@
     let ok = 0;
     for (const asil of dosyalar) {
       PO.durum = 'Yükleniyor: ' + asil.name + ' (' + (ok + 1) + '/' + dosyalar.length + ')'; poCiz();
-      const k0 = await poKucult(asil), d = { name: asil.name, type: k0.type || asil.type };
-      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[d.type] || 'jpg');
+      // Bazı telefonlar türü boş verir; uzantıdan bul
+      const tur = asil.type || ({ mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', png: 'image/png', webp: 'image/webp' }[(asil.name.split('.').pop() || '').toLowerCase()] || 'image/jpeg');
+      const vid = tur.startsWith('video/');
+      if (vid && asil.size > 50 * 1048576) { PO.durum = asil.name + ' çok büyük (' + Math.round(asil.size / 1048576) + ' MB). Video en fazla 50 MB olabilir.'; poCiz(); continue; }
+      const k0 = vid ? asil : await poKucult(asil), d = { name: asil.name, type: vid ? tur : (k0.type || tur) };
+      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + (PO_TUR[d.type] || 'jpg');
       const y = await S.db.storage.from('post-onay').upload(yol, k0, { contentType: d.type });
       if (y.error) { PO.durum = d.name + ' yüklenemedi: ' + y.error.message; poCiz(); continue; }
       const k = await S.db.from('post_foto').insert({ yol, ad: d.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ekleyen: S.ekip.ad });
       if (k.error) { PO.durum = d.name + ' kaydedilemedi: ' + k.error.message; poCiz(); continue; }
       ok++;
     }
-    if (ok) PO.durum = ok + ' fotoğraf eklendi.';
+    if (ok) PO.durum = ok + ' dosya eklendi.';
     poYukle();
   }
   function poKur() {
@@ -1376,7 +1382,11 @@
       const f = PO.fotolar.find((x) => x.id === b.dataset.id);
       if (b.dataset.filtre) { PO.filtre = b.dataset.filtre; poCiz(); }
       else if (b.dataset.oy && f) { const m = poBenim(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
-      else if (b.dataset.buyut && f) { const d = PO.el.querySelector('.po-buyuk'); d.querySelector('img').src = poUrl(f.yol); d.showModal(); }
+      else if (b.dataset.buyut && f) {
+        const d = PO.el.querySelector('.po-buyuk'), i = d.querySelector('img'), v = d.querySelector('video'), vid = poVideo(f.yol);
+        i.hidden = vid; v.hidden = !vid;
+        if (vid) { v.src = poUrl(f.yol); d.showModal(); v.play().catch(() => { }); } else { i.src = poUrl(f.yol); d.showModal(); }
+      }
       else if (b.classList.contains('po-sil') && f) {   // iki adım: "Sil" → 4 sn içinde "Emin misin?"
         if (!b.classList.contains('emin')) { b.classList.add('emin'); b.textContent = 'Emin misin? Sil'; setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Sil'; }, 4000); }
         else poSil(f);
@@ -1411,7 +1421,7 @@
     const cip = (k, ad) => '<button class="ky-cip" data-filtre="' + k + '" aria-pressed="' + (PO.filtre === k) + '">' + ad + ' ' + F.filter(sz[k]).length + '</button>';
     const liste = F.filter(sz[PO.filtre]);
     let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
-      (yon ? '<label class="btn yesil po-ekle">+ Fotoğraf ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>' : '') + '</div>' +
+      (yon ? '<label class="btn yesil po-ekle">+ Foto / video ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>' : '') + '</div>' +
       '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
       (yeniSay ? '<p class="po-yenibilgi">🔔 ' + yeniSay + ' yeni post var, “Yeni” etiketlileri gözden geçir.</p>' : '') +
       '<div class="ky-cipler">' + cip('hepsi', 'Hepsi') + cip('bekleyen', 'Oy vermediklerim') + cip('onay', 'Herkes beğendi') + cip('ret', 'Beğenilmeyen var') + '</div>' +
@@ -1420,7 +1430,8 @@
       const m = poBenim(f.id), sn = poSonuc(f.id), no = F.indexOf(f) + 1;
       const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
       return '<div class="po-kart"><button class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
-        '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '"><span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
+        (poVideo(f.yol) ? '<video src="' + esc(poUrl(f.yol)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="po-oynat">▶</span>'
+          : '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">') + '<span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
         (poYeniMi(f, PO.gordu || '') ? '<span class="po-yeni">Yeni</span>' : '') +
         (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</button>' +
         '<div class="po-ic">' + (yon ? '<div style="text-align:right"><button class="po-sil" data-id="' + esc(f.id) + '">Sil</button></div>' : '') +
@@ -1432,7 +1443,8 @@
           (o.yorum ? '<p>' + esc(o.yorum) + '</p>' : '') + '</div>').join('') + '</div>' : '') +
         '</div></div>';
     }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Fotoğraf ekle” ile yükle.' : '')) + '</div>') + '</div>';
-    h += '<dialog class="po-buyuk" onclick="this.close()"><img alt=""></dialog>';
+    // Videonun düğmelerine basınca kapanmasın; kapanınca ses sürmesin
+    h += '<dialog class="po-buyuk" onclick="if(event.target.tagName!==\'VIDEO\')this.close()" onclose="this.querySelector(\'video\').pause()"><img alt=""><video controls playsinline hidden></video></dialog>';
     PO.el.innerHTML = h;
     if (odakId) { const t = PO.el.querySelector('[data-not="' + odakId + '"]'); if (t) { t.value = odakDeger; t.focus(); try { t.setSelectionRange(sec, sec); } catch (x) { /* önemsiz */ } } }
   }
