@@ -1330,12 +1330,24 @@
     await S.db.storage.from('post-onay').remove([f.yol]);
     PO.durum = '“' + (f.ad || 'Post') + '” silindi.'; poYukle();
   }
+  // Higgsfield PNG'leri 4-5 MB; telefonda hızlı açılsın diye en uzun kenar 1600 px JPEG'e küçültülür. Olmazsa asıl dosya gider.
+  async function poKucult(d) {
+    try {
+      const r = await createImageBitmap(d);
+      const o = Math.min(1, 1600 / Math.max(r.width, r.height));
+      const c = document.createElement('canvas'); c.width = Math.round(r.width * o); c.height = Math.round(r.height * o);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(r, 0, 0, c.width, c.height);
+      const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+      return b && b.size < d.size ? b : d;
+    } catch (e) { return d; }
+  }
   async function poEkle(dosyalar) {
     let ok = 0;
-    for (const d of dosyalar) {
-      PO.durum = 'Yükleniyor: ' + d.name + ' (' + (ok + 1) + '/' + dosyalar.length + ')'; poCiz();
-      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ((d.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z]/g, '') || 'jpg');
-      const y = await S.db.storage.from('post-onay').upload(yol, d, { contentType: d.type });
+    for (const asil of dosyalar) {
+      PO.durum = 'Yükleniyor: ' + asil.name + ' (' + (ok + 1) + '/' + dosyalar.length + ')'; poCiz();
+      const k0 = await poKucult(asil), d = { name: asil.name, type: k0.type || asil.type };
+      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[d.type] || 'jpg');
+      const y = await S.db.storage.from('post-onay').upload(yol, k0, { contentType: d.type });
       if (y.error) { PO.durum = d.name + ' yüklenemedi: ' + y.error.message; poCiz(); continue; }
       const k = await S.db.from('post_foto').insert({ yol, ad: d.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ekleyen: S.ekip.ad });
       if (k.error) { PO.durum = d.name + ' kaydedilemedi: ' + k.error.message; poCiz(); continue; }
