@@ -219,6 +219,7 @@
       esc(S.ekip ? S.ekip.ad : '') + (d.merkez ? ', kaynak ' + esc(d.merkez) : '') + '</small></div>' +
       '<div class="saat">' + trSaat(now) + '<br><small>' + (S.guncelleme ? (yas < 60000 ? 'az önce güncellendi' : once(S.guncelleme) + ' güncellendi') : 'veri yok') + '</small></div>' +
       '<button class="ikonbtn' + (S.sekme === 'kayit' ? ' on' : '') + '" data-sekme="kayit" id="kayitAc" title="Kayıtlarda ara" aria-label="Kayıtlarda ara">' + ikon('ara') + '</button>' +
+      '<button class="ikonbtn' + (S.sekme === 'post' ? ' on' : '') + '" data-sekme="post" title="Post onayı" aria-label="Post onayı">' + ikon('foto') + '</button>' +
       (window.ReactNativeWebView ? '<button class="ikonbtn" id="bildAyar" title="Bildirim ayarları" aria-label="Bildirim ayarları">' + ikon('zil') + '</button>' : '') +
       (DEMO ? '' : '<button class="ikonbtn" id="cikis" title="Çıkış" aria-label="Çıkış">' + ikon('cikis') + '</button>') + '</header>' +
       (sosList.length && S.sekme !== 'talep' && !(S.sekme === 'ozet' && sosList.some((x) => x.durum !== 'İnceleniyor' && x.durum !== 'Çözüldü')) ? '<a class="sos-bant" href="#" data-sekme="talep">' + ikon('uyari') + (sosList.length > 1 ? sosList.length + ' SOS bildirimi var' : 'SOS bildirimi var') + '<u>Aç</u></a>' : '') +
@@ -573,6 +574,7 @@
 
     // Kayıtlar sekmesi (v3): içerik kalıcı bölümdür, çizimden sonra yerine taşınır
     h += '§kayit§<div id="kayitYer"></div>';
+    h += '§post§<div id="postYer"></div>';
 
     // Karne sekmesi
     h += '§karne§';
@@ -608,6 +610,7 @@
     if ($('kayitYer') || $('destekBildirimYer')) kayitKur();
     if ($('kayitYer')) { if (KY.bk) KY.el.appendChild(KY.bk); $('kayitYer').appendChild(KY.el); }
     if ($('destekBildirimYer') && KY.bk) $('destekBildirimYer').appendChild(KY.bk);
+    if ($('postYer')) { poKur(); $('postYer').appendChild(PO.el); }
     if (odak && odak !== document.activeElement && ((KY.el && KY.el.contains(odak)) || (KY.bk && KY.bk.contains(odak)))) {
       try { odak.focus(); if (odakSec != null) odak.setSelectionRange(odakSec, odakSec); } catch (e) { /* önemsiz */ }
     }
@@ -1294,6 +1297,108 @@
     btn.textContent = eski;
   }
 
+  /* ---------------- Post Onayı (2026-12-07): Higgsfield postlarına ekip ✓/✗ + not ----------------
+     Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan not kaybolmasın diye yalnız kendi içini yeniden çizer. */
+  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '' };
+  async function poYukle() {
+    if (!S.db) return;
+    const [f, o] = await Promise.all([
+      S.db.from('post_foto').select('id,yol,ad,eklenme').order('eklenme'),
+      S.db.from('post_oy').select('foto,kim,oy,yorum')
+    ]);
+    if (f.error || o.error) { PO.durum = 'Postlar okunamadı. Sayfayı yenile.'; } else { PO.fotolar = f.data; PO.oylar = o.data; }
+    if (PO.el) poCiz();
+  }
+  const poUrl = (yol) => S.db.storage.from('post-onay').getPublicUrl(yol).data.publicUrl;
+  const poBenim = (id) => PO.oylar.find((o) => o.foto === id && o.kim === S.ekip.ad) || {};
+  function poSonuc(id) {
+    const o = PO.oylar.filter((x) => x.foto === id && x.oy);
+    if (!o.length) return null;
+    const e = o.filter((x) => x.oy === 'evet').length;
+    return e === o.length ? 'ok' : e === 0 ? 'ret' : 'mix';
+  }
+  async function poKaydet(id, degisim) {
+    const m = poBenim(id);
+    const satir = { foto: id, kim: S.ekip.ad, oy: m.oy || null, yorum: m.yorum || '', zaman: new Date().toISOString(), ...degisim };
+    PO.oylar = PO.oylar.filter((o) => !(o.foto === id && o.kim === S.ekip.ad)).concat(satir); poCiz();
+    const { error } = await S.db.from('post_oy').upsert(satir, { onConflict: 'foto,kim' });
+    PO.durum = error ? 'Kaydedilemedi: ' + error.message : 'Kaydedildi.'; poCiz();
+  }
+  async function poSil(f) {
+    const { error } = await S.db.from('post_foto').delete().eq('id', f.id);
+    if (error) { PO.durum = 'Silinemedi: ' + error.message; return poCiz(); }
+    await S.db.storage.from('post-onay').remove([f.yol]);
+    PO.durum = '“' + (f.ad || 'Post') + '” silindi.'; poYukle();
+  }
+  async function poEkle(dosyalar) {
+    let ok = 0;
+    for (const d of dosyalar) {
+      PO.durum = 'Yükleniyor: ' + d.name + ' (' + (ok + 1) + '/' + dosyalar.length + ')'; poCiz();
+      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ((d.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z]/g, '') || 'jpg');
+      const y = await S.db.storage.from('post-onay').upload(yol, d, { contentType: d.type });
+      if (y.error) { PO.durum = d.name + ' yüklenemedi: ' + y.error.message; poCiz(); continue; }
+      const k = await S.db.from('post_foto').insert({ yol, ad: d.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ekleyen: S.ekip.ad });
+      if (k.error) { PO.durum = d.name + ' kaydedilemedi: ' + k.error.message; poCiz(); continue; }
+      ok++;
+    }
+    if (ok) PO.durum = ok + ' fotoğraf eklendi.';
+    poYukle();
+  }
+  function poKur() {
+    if (PO.el) return;
+    PO.el = document.createElement('div');
+    PO.el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const f = PO.fotolar.find((x) => x.id === b.dataset.id);
+      if (b.dataset.filtre) { PO.filtre = b.dataset.filtre; poCiz(); }
+      else if (b.dataset.oy && f) { const m = poBenim(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
+      else if (b.dataset.buyut && f) { const d = PO.el.querySelector('.po-buyuk'); d.querySelector('img').src = poUrl(f.yol); d.showModal(); }
+      else if (b.classList.contains('po-sil') && f) {   // iki adım: "Sil" → 4 sn içinde "Emin misin?"
+        if (!b.classList.contains('emin')) { b.classList.add('emin'); b.textContent = 'Emin misin? Sil'; setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Sil'; }, 4000); }
+        else poSil(f);
+      }
+    });
+    PO.el.addEventListener('change', (e) => {
+      if (e.target.id === 'poDosya') { poEkle([...e.target.files]); e.target.value = ''; }
+      else if (e.target.dataset.not) { const v = e.target.value.slice(0, 1000); if (v !== (poBenim(e.target.dataset.not).yorum || '')) poKaydet(e.target.dataset.not, { yorum: v }); }
+    });
+    poCiz();
+  }
+  function poCiz() {
+    if (!PO.el || !S.ekip) return;
+    const odak = document.activeElement, odakId = odak && odak.dataset && odak.dataset.not, sec = odak && odak.selectionStart, odakDeger = odakId ? odak.value : '';
+    const F = PO.fotolar, yon = S.ekip.rol === 'yonetici';
+    const sz = {
+      hepsi: () => true, bekleyen: (x) => !poBenim(x.id).oy,
+      onay: (x) => poSonuc(x.id) === 'ok', ret: (x) => ['ret', 'mix'].includes(poSonuc(x.id))
+    };
+    const cip = (k, ad) => '<button class="ky-cip" data-filtre="' + k + '" aria-pressed="' + (PO.filtre === k) + '">' + ad + ' ' + F.filter(sz[k]).length + '</button>';
+    const liste = F.filter(sz[PO.filtre]);
+    let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
+      (yon ? '<label class="btn yesil po-ekle">+ Fotoğraf ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>' : '') + '</div>' +
+      '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
+      '<div class="ky-cipler">' + cip('hepsi', 'Hepsi') + cip('bekleyen', 'Oy vermediklerim') + cip('onay', 'Herkes beğendi') + cip('ret', 'Beğenilmeyen var') + '</div>' +
+      (PO.durum ? '<p role="status" style="margin:0;color:var(--soluk)">' + esc(PO.durum) + '</p>' : '') + '</div>';
+    h += '<div class="po-izgara">' + (liste.length ? liste.map((f) => {
+      const m = poBenim(f.id), sn = poSonuc(f.id), no = F.indexOf(f) + 1;
+      const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
+      return '<div class="po-kart"><button class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
+        '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '"><span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
+        (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</button>' +
+        '<div class="po-ic">' + (yon ? '<div style="text-align:right"><button class="po-sil" data-id="' + esc(f.id) + '">Sil</button></div>' : '') +
+        '<div class="po-oy"><button class="e" data-oy="evet" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'evet') + '">✓ Beğendim</button>' +
+        '<button class="h" data-oy="hayir" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'hayir') + '">✗ Beğenmedim</button></div>' +
+        '<textarea rows="2" data-not="' + esc(f.id) + '" placeholder="Not ekle (ör. yazı biraz büyük olsun)" aria-label="Notun">' + esc(m.yorum || '') + '</textarea>' +
+        (digerleri.length ? '<div class="po-diger">' + digerleri.map((o) => '<div><b>' + esc(o.kim) + '</b> ' +
+          (o.oy ? '<span class="' + (o.oy === 'evet' ? 'e">✓ beğendi' : 'h">✗ beğenmedi') + '</span>' : '') +
+          (o.yorum ? '<p>' + esc(o.yorum) + '</p>' : '') + '</div>').join('') + '</div>' : '') +
+        '</div></div>';
+    }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Fotoğraf ekle” ile yükle.' : '')) + '</div>') + '</div>';
+    h += '<dialog class="po-buyuk" onclick="this.close()"><img alt=""></dialog>';
+    PO.el.innerHTML = h;
+    if (odakId) { const t = PO.el.querySelector('[data-not="' + odakId + '"]'); if (t) { t.value = odakDeger; t.focus(); try { t.setSelectionRange(sec, sec); } catch (x) { /* önemsiz */ } } }
+  }
+
   /* ---------------- v3 Kayıtlar: arama + uygulama bildirimi ----------------
      Bölüm bir kez kurulur ve her çizimde yerine taşınır (panel sık yeniden çizilir; yazılan metin kaybolmasın). */
   const KY = { el: null, tur: 'hepsi', bekleyen: null, sonuc: null, hata: '', zamanlayici: null, hedef: 'sofor', uye: null };
@@ -1602,7 +1707,10 @@
         if (p.new && p.new.veri) { S.durum = p.new.veri; S.guncelleme = Math.min(Date.parse(p.new.guncelleme), Date.now()); ciz(); }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'komutlar' }, () => komutlariYukle())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'post_foto' }, () => poYukle())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'post_oy' }, () => poYukle())
       .subscribe();
+    poYukle();
     // Canlı bağlantı koparsa diye yedek yenileme + süreleri güncel tut
     setInterval(() => { if (!document.hidden) durumYukle(); }, 20000);
     setInterval(() => { if (!document.hidden) komutlariYukle(); }, 15000);
