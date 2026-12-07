@@ -144,7 +144,8 @@ button.satir{width:100%;background:none;border:0;color:inherit;font:inherit;text
 .po-izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .po-kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;overflow:hidden}
 .po-resim{position:relative;display:block;width:100%;padding:0;border:0;background:var(--cizgi);aspect-ratio:4/5}
-.po-resim img{width:100%;height:100%;object-fit:cover;display:block}
+.po-resim img,.po-resim video{width:100%;height:100%;object-fit:cover;display:block}
+.po-oynat{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:#000000a0;color:#fff;font-size:22px;line-height:52px;text-align:center;pointer-events:none}
 .po-no{position:absolute;left:8px;top:8px;font:700 11px system-ui;background:#000000a0;color:#fff;padding:2px 7px;border-radius:6px}
 .po-yeni{position:absolute;left:8px;bottom:8px;font:800 11px system-ui;background:#e11d48;color:#fff;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em}
 .po-yenibilgi{margin:0 0 8px;font-weight:700;color:#e11d48}
@@ -165,7 +166,7 @@ button.satir{width:100%;background:none;border:0;color:inherit;font:inherit;text
 .po-sil.emin{background:var(--kirmizi);border-color:var(--kirmizi);color:#fff}
 .po-buyuk{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
 .po-buyuk::backdrop{background:#000000d9}
-.po-buyuk img{max-width:96vw;max-height:94vh;display:block}
+.po-buyuk img,.po-buyuk video{max-width:96vw;max-height:94vh;display:block}
 .ky-sonuc{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--cizgi);padding:11px 0;color:var(--yazi);font:inherit}
 .ky-sonuc:first-of-type{border-top:0}
 .ky-tur{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 12px "Barlow Semi Condensed",Barlow,sans-serif;background:var(--yesilAcik);color:var(--yol)}
@@ -369,6 +370,6 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
 <script src="kutuphane/supabase-js-2.45.4.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261207d"></script>
+<script src="app.js?v=20261207e"></script>
 </body>
 </html>
