@@ -197,6 +197,7 @@
   function ciz() {
     // v3 tanıtım turu açıkken menü yeniden çizilirse tur yerini kaybeder; tur bitince bir kez çizilir
     if (S.turAcik) { S.turBekleyen = true; return; }
+    if (poYaziyor()) { PO.bekleyen = true; return; }   // not yazılırken yeniden çizim telefonda klavyeyi kapatıyordu; yazı bitince çizilir
     sesKontrol();
     const d = S.durum || {};
     const now = Date.now();
@@ -610,7 +611,7 @@
     if ($('kayitYer') || $('destekBildirimYer')) kayitKur();
     if ($('kayitYer')) { if (KY.bk) KY.el.appendChild(KY.bk); $('kayitYer').appendChild(KY.el); }
     if ($('destekBildirimYer') && KY.bk) $('destekBildirimYer').appendChild(KY.bk);
-    if ($('postYer')) { poKur(); $('postYer').appendChild(PO.el); }
+    if ($('postYer')) { poKur(); $('postYer').appendChild(PO.el); if (PO.bekleyen) { PO.bekleyen = false; poCiz(); } }
     if (odak && odak !== document.activeElement && ((KY.el && KY.el.contains(odak)) || (KY.bk && KY.bk.contains(odak)))) {
       try { odak.focus(); if (odakSec != null) odak.setSelectionRange(odakSec, odakSec); } catch (e) { /* önemsiz */ }
     }
@@ -1299,7 +1300,8 @@
 
   /* ---------------- Post Onayı (2026-12-07): Higgsfield postlarına ekip ✓/✗ + not ----------------
      Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan not kaybolmasın diye yalnız kendi içini yeniden çizer. */
-  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '' };
+  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false };
+  const poYaziyor = () => !!(PO.el && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.not && PO.el.contains(document.activeElement));
   async function poYukle() {
     if (!S.db) return;
     const [f, o] = await Promise.all([
@@ -1370,6 +1372,11 @@
         else poSil(f);
       }
     });
+    // Not kutusundan çıkınca (başka nota geçmediyse) bekletilen çizimi yap
+    PO.el.addEventListener('focusout', () => setTimeout(() => {
+      if (!PO.bekleyen || poYaziyor()) return;
+      PO.bekleyen = false; ciz(); poCiz();
+    }, 0));
     PO.el.addEventListener('change', (e) => {
       if (e.target.id === 'poDosya') { poEkle([...e.target.files]); e.target.value = ''; }
       else if (e.target.dataset.not) { const v = e.target.value.slice(0, 1000); if (v !== (poBenim(e.target.dataset.not).yorum || '')) poKaydet(e.target.dataset.not, { yorum: v }); }
@@ -1378,6 +1385,7 @@
   }
   function poCiz() {
     if (!PO.el || !S.ekip) return;
+    if (poYaziyor()) { PO.bekleyen = true; return; }
     const odak = document.activeElement, odakId = odak && odak.dataset && odak.dataset.not, sec = odak && odak.selectionStart, odakDeger = odakId ? odak.value : '';
     const F = PO.fotolar, yon = S.ekip.rol === 'yonetici';
     const sz = {
@@ -1629,9 +1637,11 @@
   }
   // Rapor sekmesindeki "Ekip cihazları" kartı: eski panel sürümü ya da 3 günden uzun açılmamışsa sarı
   function cihazKarti() {
-    const l = S.cihazlar || [];
-    if (!l.length) return '';
     const eskiGun = 3 * 86400000;
+    // Aynı kişinin daha yeni bir cihazı varsa 3 günden eski satırı gösterme (Cio bugün girmişken "14 gün önce" görünüyordu)
+    const l = (S.cihazlar || []).filter((c, i, a) => !(Date.now() - Date.parse(c.son_gorulme) > eskiGun &&
+      a.some((y) => y.kim === c.kim && Date.parse(y.son_gorulme) > Date.parse(c.son_gorulme))));
+    if (!l.length) return '';
     return '<div class="kart"><h2>Ekip cihazları <span>panel ' + esc(PANEL_V) + '</span></h2>' + l.map((c) => {
       const yas = Date.now() - Date.parse(c.son_gorulme);
       const eski = (c.panel_surum && c.panel_surum !== PANEL_V && c.panel_surum !== 'uygulama içi kopya') || yas > eskiGun;
