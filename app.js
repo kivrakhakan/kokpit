@@ -1341,7 +1341,7 @@
   async function poSil(f) {
     const { error } = await S.db.from('post_foto').delete().eq('id', f.id);
     if (error) { PO.durum = 'Silinemedi: ' + error.message; return poCiz(); }
-    await S.db.storage.from('post-onay').remove([f.yol]);
+    await S.db.storage.from('post-onay').remove(poVideo(f.yol) ? [f.yol, f.yol + '.jpg'] : [f.yol]);
     PO.durum = '“' + (f.ad || 'Post') + '” silindi.'; poYukle();
   }
   // Higgsfield PNG'leri 4-5 MB; telefonda hızlı açılsın diye en uzun kenar 1600 px JPEG'e küçültülür. Olmazsa asıl dosya gider.
@@ -1355,6 +1355,20 @@
       return b && b.size < d.size ? b : d;
     } catch (e) { return d; }
   }
+  // Videonun 1. saniyesinden kapak resmi; çözülemezse (ör. bazı iPhone .mov) kapaksız devam
+  async function poKapak(d) {
+    const v = document.createElement('video'), u = URL.createObjectURL(d);
+    try {
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 15000); });
+      v.currentTime = Math.min(1, (v.duration || 0) / 2);
+      await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 4000); });
+      const o = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * o); c.height = Math.round(v.videoHeight * o);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
+    } catch (e) { return null; } finally { URL.revokeObjectURL(u); }
+  }
   async function poEkle(dosyalar) {
     let ok = 0;
     for (const asil of dosyalar) {
@@ -1367,6 +1381,7 @@
       const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + (PO_TUR[d.type] || 'jpg');
       const y = await S.db.storage.from('post-onay').upload(yol, k0, { contentType: d.type });
       if (y.error) { PO.durum = d.name + ' yüklenemedi: ' + y.error.message; poCiz(); continue; }
+      if (vid) { const kp = await poKapak(asil); if (kp) await S.db.storage.from('post-onay').upload(yol + '.jpg', kp, { contentType: 'image/jpeg' }); }
       const k = await S.db.from('post_foto').insert({ yol, ad: d.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ekleyen: S.ekip.ad });
       if (k.error) { PO.durum = d.name + ' kaydedilemedi: ' + k.error.message; poCiz(); continue; }
       ok++;
@@ -1384,11 +1399,7 @@
       else if (b.dataset.ac) { PO.acik.add(b.dataset.ac); poCiz(); }
       else if (b.dataset.kucult) { PO.acik.delete(b.dataset.kucult); poCiz(); }
       else if (b.dataset.oy && f) { const m = poBenim(f.id); PO.acik.add(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
-      else if (b.dataset.buyut && f) {
-        const d = PO.el.querySelector('.po-buyuk'), i = d.querySelector('img'), v = d.querySelector('video'), vid = poVideo(f.yol);
-        i.hidden = vid; v.hidden = !vid;
-        if (vid) { v.src = poUrl(f.yol); d.showModal(); v.play().catch(() => { }); } else { i.src = poUrl(f.yol); d.showModal(); }
-      }
+      else if (b.dataset.buyut && f) { const d = PO.el.querySelector('.po-buyuk'); d.querySelector('img').src = poUrl(f.yol); d.showModal(); }
       else if (b.classList.contains('po-sil') && f) {   // iki adım: "Sil" → 4 sn içinde "Emin misin?"
         if (!b.classList.contains('emin')) { b.classList.add('emin'); b.textContent = 'Emin misin? Sil'; setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Sil'; }, 4000); }
         else poSil(f);
@@ -1424,8 +1435,10 @@
     // Oy verdiklerin küçük kutucuğa iner; dokununca açılır. Bu bakışta oy verdiğin açık kalır (not yazabilesin).
     const liste = F.filter(sz[PO.filtre]).filter((x) => !poBenim(x.id).oy || PO.acik.has(x.id));
     const kucuk = F.filter(sz[PO.filtre]).filter((x) => poBenim(x.id).oy && !PO.acik.has(x.id));
-    const poMedya = (f, ek) => poVideo(f.yol) ? '<video src="' + esc(poUrl(f.yol)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="po-oynat">▶</span>'
-      : '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">';
+    // Videonun kapağı yüklemede çıkarılan "<yol>.jpg"; yoksa kutucukta yalnız ▶ görünür
+    const poMedya = (f, mini) => !poVideo(f.yol) ? '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">'
+      : mini ? '<img loading="lazy" src="' + esc(poUrl(f.yol + '.jpg')) + '" alt="" onerror="this.remove()"><span class="po-oynat">▶</span>'
+      : '<video src="' + esc(poUrl(f.yol)) + '" controls playsinline preload="none" poster="' + esc(poUrl(f.yol + '.jpg')) + '"></video>';
     let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
       (yon ? '<label class="btn yesil po-ekle">+ Foto / video ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>' : '') + '</div>' +
       '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
@@ -1435,10 +1448,12 @@
     h += '<div class="po-izgara">' + (liste.length ? liste.map((f) => {
       const m = poBenim(f.id), sn = poSonuc(f.id), no = F.indexOf(f) + 1;
       const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
-      return '<div class="po-kart"><button class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
+      // Video kartın içinde kendi düğmeleriyle oynar (Android uygulamasında açılır pencerede görüntü çıkmıyordu)
+      const etiket = poVideo(f.yol) ? 'div' : 'button';
+      return '<div class="po-kart"><' + etiket + ' class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
         poMedya(f) + '<span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
         (poYeniMi(f, PO.gordu || '') ? '<span class="po-yeni">Yeni</span>' : '') +
-        (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</button>' +
+        (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</' + etiket + '>' +
         '<div class="po-ic">' + (yon || m.oy ? '<div style="text-align:right">' +
           (m.oy ? '<button class="po-sil po-kucult" data-kucult="' + esc(f.id) + '">Küçült</button>' : '') +
           (yon ? '<button class="po-sil" data-id="' + esc(f.id) + '">Sil</button>' : '') + '</div>' : '') +
@@ -1451,10 +1466,9 @@
         '</div></div>';
     }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (kucuk.length ? 'Hepsine oy verdin 👍 Aşağıdan istediğini açabilirsin.' : F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Foto / video ekle” ile yükle.' : '')) + '</div>') + '</div>';
     if (kucuk.length) h += '<div class="kart"><h2 style="margin:0 0 8px">Oy verdiklerin <span>' + kucuk.length + ' · açmak için dokun</span></h2><div class="po-mini">' +
-      kucuk.map((f) => '<button data-ac="' + esc(f.id) + '" aria-label="' + esc((f.ad || 'Post') + ' aç') + '">' + poMedya(f).replace('<span class="po-oynat">▶</span>', '') +
+      kucuk.map((f) => '<button data-ac="' + esc(f.id) + '" aria-label="' + esc((f.ad || 'Post') + ' aç') + '">' + poMedya(f, true) +
         '<span class="po-no">' + String(F.indexOf(f) + 1).padStart(2, '0') + '</span><i class="' + (poBenim(f.id).oy === 'evet' ? 'e">✓' : 'h">✗') + '</i></button>').join('') + '</div></div>';
-    // Videonun düğmelerine basınca kapanmasın; kapanınca ses sürmesin
-    h += '<dialog class="po-buyuk" onclick="if(event.target.tagName!==\'VIDEO\')this.close()" onclose="this.querySelector(\'video\').pause()"><img alt=""><video controls playsinline hidden></video></dialog>';
+    h += '<dialog class="po-buyuk" onclick="this.close()"><img alt=""></dialog>';
     PO.el.innerHTML = h;
     if (odakId) { const t = PO.el.querySelector('[data-not="' + odakId + '"]'); if (t) { t.value = odakDeger; t.focus(); try { t.setSelectionRange(sec, sec); } catch (x) { /* önemsiz */ } } }
   }
