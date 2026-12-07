@@ -145,6 +145,13 @@ button.satir{width:100%;background:none;border:0;color:inherit;font:inherit;text
 .po-kart{background:var(--kart);border:1px solid var(--cizgi);border-radius:14px;overflow:hidden}
 .po-resim{position:relative;display:block;width:100%;padding:0;border:0;background:var(--cizgi);aspect-ratio:4/5}
 .po-resim img,.po-resim video{width:100%;height:100%;object-fit:cover;display:block}
+.po-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.po-mini button{position:relative;padding:0;border:0;border-radius:8px;overflow:hidden;aspect-ratio:4/5;background:var(--cizgi);cursor:pointer}
+.po-mini img,.po-mini video{width:100%;height:100%;object-fit:cover;display:block;opacity:.8}
+.po-mini .po-no{left:4px;top:4px;font-size:10px;padding:1px 5px}
+.po-mini i{position:absolute;right:4px;bottom:4px;width:20px;height:20px;border-radius:50%;font:800 12px/20px system-ui;font-style:normal;text-align:center;color:#fff}
+.po-mini i.e{background:#16a34a}.po-mini i.h{background:#dc2626}
+.po-kucult{margin-right:6px}
 .po-oynat{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:#000000a0;color:#fff;font-size:22px;line-height:52px;text-align:center;pointer-events:none}
 .po-no{position:absolute;left:8px;top:8px;font:700 11px system-ui;background:#000000a0;color:#fff;padding:2px 7px;border-radius:6px}
 .po-yeni{position:absolute;left:8px;bottom:8px;font:800 11px system-ui;background:#e11d48;color:#fff;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em}
@@ -370,6 +377,6 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
 <script src="kutuphane/supabase-js-2.45.4.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261207e"></script>
+<script src="app.js?v=20261207f"></script>
 </body>
 </html>
