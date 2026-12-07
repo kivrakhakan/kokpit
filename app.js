@@ -697,7 +697,7 @@
   }
   function sekmeAc(s) {
     S.sekme = s;
-    PO.gordu = null;
+    PO.gordu = null; PO.acik.clear();
     try { localStorage.setItem('sb_sekme', s); } catch (e) { /* önemsiz */ }
     ciz();
     window.scrollTo(0, 0);
@@ -1301,7 +1301,7 @@
 
   /* ---------------- Post Onayı (2026-12-07): Higgsfield postlarına ekip ✓/✗ + not ----------------
      Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan not kaybolmasın diye yalnız kendi içini yeniden çizer. */
-  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false, gordu: null };
+  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false, gordu: null, acik: new Set() };
   // "Yeni": son bakıştan sonra başkasının eklediği, henüz oy verilmemiş post. shortcut: bakış zamanı cihazda tutulur (telefonda görülen bilgisayarda yine yeni çıkar); dert olursa tabloya taşı.
   const poSon = () => { try { return localStorage.getItem('sb_po_son') || ''; } catch (e) { return ''; } };
   const poYeniMi = (f, son) => f.ekleyen !== S.ekip.ad && f.eklenme > son && !poBenim(f.id).oy;
@@ -1381,7 +1381,9 @@
       const b = e.target.closest('button'); if (!b) return;
       const f = PO.fotolar.find((x) => x.id === b.dataset.id);
       if (b.dataset.filtre) { PO.filtre = b.dataset.filtre; poCiz(); }
-      else if (b.dataset.oy && f) { const m = poBenim(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
+      else if (b.dataset.ac) { PO.acik.add(b.dataset.ac); poCiz(); }
+      else if (b.dataset.kucult) { PO.acik.delete(b.dataset.kucult); poCiz(); }
+      else if (b.dataset.oy && f) { const m = poBenim(f.id); PO.acik.add(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
       else if (b.dataset.buyut && f) {
         const d = PO.el.querySelector('.po-buyuk'), i = d.querySelector('img'), v = d.querySelector('video'), vid = poVideo(f.yol);
         i.hidden = vid; v.hidden = !vid;
@@ -1419,7 +1421,11 @@
       onay: (x) => poSonuc(x.id) === 'ok', ret: (x) => ['ret', 'mix'].includes(poSonuc(x.id))
     };
     const cip = (k, ad) => '<button class="ky-cip" data-filtre="' + k + '" aria-pressed="' + (PO.filtre === k) + '">' + ad + ' ' + F.filter(sz[k]).length + '</button>';
-    const liste = F.filter(sz[PO.filtre]);
+    // Oy verdiklerin küçük kutucuğa iner; dokununca açılır. Bu bakışta oy verdiğin açık kalır (not yazabilesin).
+    const liste = F.filter(sz[PO.filtre]).filter((x) => !poBenim(x.id).oy || PO.acik.has(x.id));
+    const kucuk = F.filter(sz[PO.filtre]).filter((x) => poBenim(x.id).oy && !PO.acik.has(x.id));
+    const poMedya = (f, ek) => poVideo(f.yol) ? '<video src="' + esc(poUrl(f.yol)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="po-oynat">▶</span>'
+      : '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">';
     let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
       (yon ? '<label class="btn yesil po-ekle">+ Foto / video ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>' : '') + '</div>' +
       '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
@@ -1430,11 +1436,12 @@
       const m = poBenim(f.id), sn = poSonuc(f.id), no = F.indexOf(f) + 1;
       const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
       return '<div class="po-kart"><button class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
-        (poVideo(f.yol) ? '<video src="' + esc(poUrl(f.yol)) + '#t=0.1" muted playsinline preload="metadata"></video><span class="po-oynat">▶</span>'
-          : '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">') + '<span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
+        poMedya(f) + '<span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
         (poYeniMi(f, PO.gordu || '') ? '<span class="po-yeni">Yeni</span>' : '') +
         (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</button>' +
-        '<div class="po-ic">' + (yon ? '<div style="text-align:right"><button class="po-sil" data-id="' + esc(f.id) + '">Sil</button></div>' : '') +
+        '<div class="po-ic">' + (yon || m.oy ? '<div style="text-align:right">' +
+          (m.oy ? '<button class="po-sil po-kucult" data-kucult="' + esc(f.id) + '">Küçült</button>' : '') +
+          (yon ? '<button class="po-sil" data-id="' + esc(f.id) + '">Sil</button>' : '') + '</div>' : '') +
         '<div class="po-oy"><button class="e" data-oy="evet" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'evet') + '">✓ Beğendim</button>' +
         '<button class="h" data-oy="hayir" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'hayir') + '">✗ Beğenmedim</button></div>' +
         '<textarea rows="2" data-not="' + esc(f.id) + '" placeholder="Not ekle (ör. yazı biraz büyük olsun)" aria-label="Notun">' + esc(m.yorum || '') + '</textarea>' +
@@ -1442,7 +1449,10 @@
           (o.oy ? '<span class="' + (o.oy === 'evet' ? 'e">✓ beğendi' : 'h">✗ beğenmedi') + '</span>' : '') +
           (o.yorum ? '<p>' + esc(o.yorum) + '</p>' : '') + '</div>').join('') + '</div>' : '') +
         '</div></div>';
-    }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Fotoğraf ekle” ile yükle.' : '')) + '</div>') + '</div>';
+    }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (kucuk.length ? 'Hepsine oy verdin 👍 Aşağıdan istediğini açabilirsin.' : F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Foto / video ekle” ile yükle.' : '')) + '</div>') + '</div>';
+    if (kucuk.length) h += '<div class="kart"><h2 style="margin:0 0 8px">Oy verdiklerin <span>' + kucuk.length + ' · açmak için dokun</span></h2><div class="po-mini">' +
+      kucuk.map((f) => '<button data-ac="' + esc(f.id) + '" aria-label="' + esc((f.ad || 'Post') + ' aç') + '">' + poMedya(f).replace('<span class="po-oynat">▶</span>', '') +
+        '<span class="po-no">' + String(F.indexOf(f) + 1).padStart(2, '0') + '</span><i class="' + (poBenim(f.id).oy === 'evet' ? 'e">✓' : 'h">✗') + '</i></button>').join('') + '</div></div>';
     // Videonun düğmelerine basınca kapanmasın; kapanınca ses sürmesin
     h += '<dialog class="po-buyuk" onclick="if(event.target.tagName!==\'VIDEO\')this.close()" onclose="this.querySelector(\'video\').pause()"><img alt=""><video controls playsinline hidden></video></dialog>';
     PO.el.innerHTML = h;
