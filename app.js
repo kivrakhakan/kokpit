@@ -220,7 +220,7 @@
       esc(S.ekip ? S.ekip.ad : '') + (d.merkez ? ', kaynak ' + esc(d.merkez) : '') + '</small></div>' +
       '<div class="saat">' + trSaat(now) + '<br><small>' + (S.guncelleme ? (yas < 60000 ? 'az önce güncellendi' : once(S.guncelleme) + ' güncellendi') : 'veri yok') + '</small></div>' +
       '<button class="ikonbtn' + (S.sekme === 'kayit' ? ' on' : '') + '" data-sekme="kayit" id="kayitAc" title="Kayıtlarda ara" aria-label="Kayıtlarda ara">' + ikon('ara') + '</button>' +
-      '<button class="ikonbtn' + (S.sekme === 'post' ? ' on' : '') + '" data-sekme="post" title="Post onayı" aria-label="Post onayı">' + ikon('foto') + '</button>' +
+      '<button class="ikonbtn' + (S.sekme === 'post' ? ' on' : '') + '" data-sekme="post" title="Post onayı" aria-label="Post onayı">' + ikon('foto') + poRozet() + '</button>' +
       (window.ReactNativeWebView ? '<button class="ikonbtn" id="bildAyar" title="Bildirim ayarları" aria-label="Bildirim ayarları">' + ikon('zil') + '</button>' : '') +
       (DEMO ? '' : '<button class="ikonbtn" id="cikis" title="Çıkış" aria-label="Çıkış">' + ikon('cikis') + '</button>') + '</header>' +
       (sosList.length && S.sekme !== 'talep' && !(S.sekme === 'ozet' && sosList.some((x) => x.durum !== 'İnceleniyor' && x.durum !== 'Çözüldü')) ? '<a class="sos-bant" href="#" data-sekme="talep">' + ikon('uyari') + (sosList.length > 1 ? sosList.length + ' SOS bildirimi var' : 'SOS bildirimi var') + '<u>Aç</u></a>' : '') +
@@ -697,6 +697,7 @@
   }
   function sekmeAc(s) {
     S.sekme = s;
+    PO.gordu = null;
     try { localStorage.setItem('sb_sekme', s); } catch (e) { /* önemsiz */ }
     ciz();
     window.scrollTo(0, 0);
@@ -1300,16 +1301,25 @@
 
   /* ---------------- Post Onayı (2026-12-07): Higgsfield postlarına ekip ✓/✗ + not ----------------
      Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan not kaybolmasın diye yalnız kendi içini yeniden çizer. */
-  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false };
+  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false, gordu: null };
+  // "Yeni": son bakıştan sonra başkasının eklediği, henüz oy verilmemiş post. shortcut: bakış zamanı cihazda tutulur (telefonda görülen bilgisayarda yine yeni çıkar); dert olursa tabloya taşı.
+  const poSon = () => { try { return localStorage.getItem('sb_po_son') || ''; } catch (e) { return ''; } };
+  const poYeniMi = (f, son) => f.ekleyen !== S.ekip.ad && f.eklenme > son && !poBenim(f.id).oy;
+  function poRozet() {
+    if (S.sekme === 'post' || !S.ekip) return '';
+    const n = PO.fotolar.filter((x) => poYeniMi(x, poSon())).length;
+    return n ? '<span class="po-nokta" aria-label="' + n + ' yeni post">' + (n > 9 ? '9+' : n) + '</span>' : '';
+  }
   const poYaziyor = () => !!(PO.el && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.not && PO.el.contains(document.activeElement));
   async function poYukle() {
     if (!S.db) return;
     const [f, o] = await Promise.all([
-      S.db.from('post_foto').select('id,yol,ad,eklenme').order('eklenme'),
+      S.db.from('post_foto').select('id,yol,ad,ekleyen,eklenme').order('eklenme'),
       S.db.from('post_oy').select('foto,kim,oy,yorum')
     ]);
     if (f.error || o.error) { PO.durum = 'Postlar okunamadı. Sayfayı yenile.'; } else { PO.fotolar = f.data; PO.oylar = o.data; }
     if (PO.el) poCiz();
+    if (S.sekme !== 'post') ciz();   // üstteki simgede yeni sayısı güncellensin
   }
   const poUrl = (yol) => S.db.storage.from('post-onay').getPublicUrl(yol).data.publicUrl;
   const poBenim = (id) => PO.oylar.find((o) => o.foto === id && o.kim === S.ekip.ad) || {};
@@ -1388,6 +1398,12 @@
     if (poYaziyor()) { PO.bekleyen = true; return; }
     const odak = document.activeElement, odakId = odak && odak.dataset && odak.dataset.not, sec = odak && odak.selectionStart, odakDeger = odakId ? odak.value : '';
     const F = PO.fotolar, yon = S.ekip.rol === 'yonetici';
+    if (S.sekme === 'post') {   // bu bakışta rozetler kalsın, bir sonrakinde gitsin
+      if (PO.gordu == null) PO.gordu = poSon();
+      const enSon = F.reduce((a, x) => (x.eklenme > a ? x.eklenme : a), '');
+      if (enSon > poSon()) { try { localStorage.setItem('sb_po_son', enSon); } catch (e) { /* önemsiz */ } }
+    }
+    const yeniSay = F.filter((x) => poYeniMi(x, PO.gordu || '')).length;
     const sz = {
       hepsi: () => true, bekleyen: (x) => !poBenim(x.id).oy,
       onay: (x) => poSonuc(x.id) === 'ok', ret: (x) => ['ret', 'mix'].includes(poSonuc(x.id))
@@ -1397,6 +1413,7 @@
     let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
       (yon ? '<label class="btn yesil po-ekle">+ Fotoğraf ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label>' : '') + '</div>' +
       '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
+      (yeniSay ? '<p class="po-yenibilgi">🔔 ' + yeniSay + ' yeni post var, “Yeni” etiketlileri gözden geçir.</p>' : '') +
       '<div class="ky-cipler">' + cip('hepsi', 'Hepsi') + cip('bekleyen', 'Oy vermediklerim') + cip('onay', 'Herkes beğendi') + cip('ret', 'Beğenilmeyen var') + '</div>' +
       (PO.durum ? '<p role="status" style="margin:0;color:var(--soluk)">' + esc(PO.durum) + '</p>' : '') + '</div>';
     h += '<div class="po-izgara">' + (liste.length ? liste.map((f) => {
@@ -1404,6 +1421,7 @@
       const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
       return '<div class="po-kart"><button class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
         '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '"><span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
+        (poYeniMi(f, PO.gordu || '') ? '<span class="po-yeni">Yeni</span>' : '') +
         (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</button>' +
         '<div class="po-ic">' + (yon ? '<div style="text-align:right"><button class="po-sil" data-id="' + esc(f.id) + '">Sil</button></div>' : '') +
         '<div class="po-oy"><button class="e" data-oy="evet" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'evet') + '">✓ Beğendim</button>' +
