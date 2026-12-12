@@ -1391,7 +1391,10 @@
     }
     gon.forEach((g) => { const t = sabit[g.ad] >= yarin ? sabit[g.ad] : soOzelGun(g.ad, yarin); if (t) { g.tarih = t; (g.tur === 'reels' ? doluR : dolu).add(t); } });
     const seri = {}; gon.filter((g) => !g.tarih).forEach((g) => { const k = (g.ad.match(/^[A-Za-z]*/) || [''])[0].toUpperCase(); (seri[k] = seri[k] || []).push(g); });
-    const kuyruk = [], gruplar = Object.values(seri);
+    // metinler.json'daki _sira: elle seçilmiş sıra önce; listede olmayanlar ardından seri harfleri karışık
+    const sira = M._sira || [], sirali = gon.filter((g) => !g.tarih && sira.includes(g.ad)).sort((x, y) => sira.indexOf(x.ad) - sira.indexOf(y.ad));
+    Object.keys(seri).forEach((k) => { seri[k] = seri[k].filter((g) => !sira.includes(g.ad)); });
+    const kuyruk = sirali, gruplar = Object.values(seri);
     while (gruplar.some((q) => q.length)) gruplar.forEach((q) => { if (q.length) kuyruk.push(q.shift()); });
     let gun = yarin;
     kuyruk.filter((g) => g.tur !== 'reels').forEach((g) => { while (dolu.has(gun)) gun = soGunEkle(gun, 1); g.tarih = gun; dolu.add(gun); });
