@@ -1406,8 +1406,9 @@
         if (DEMO) { SO_BLOB[x.yol] = URL.createObjectURL(x.f); yollar.push(x.yol); continue; }
         let veri; try { veri = x.vid ? x.f : await soJpeg(x.f); } catch (e) { veri = null; }
         if (!veri) { SO.durum = x.f.name + ' okunamadı.'; break; }
-        const y = await S.db.storage.from('sosyal').upload(x.yol, veri, { contentType: x.vid ? (x.f.type || 'video/mp4') : 'image/jpeg', upsert: true });
-        if (y.error) { SO.durum = x.f.name + ' yüklenemedi: ' + y.error.message; break; }
+        const y = await S.db.storage.from('sosyal').upload(x.yol, veri, { contentType: x.vid ? (x.f.type || 'video/mp4') : 'image/jpeg' });
+        // Üstüne yazma (upsert) güvenlik kuralına takılır; yarım kalmış önceki denemeden kalan dosya zaten varsa onu kullan
+        if (y.error && !/exists|duplicate/i.test(y.error.message)) { SO.durum = x.f.name + ' yüklenemedi: ' + y.error.message; break; }
         yollar.push(x.yol);
       }
       if (yollar.length !== g.parca.length) { soCiz(); continue; }
