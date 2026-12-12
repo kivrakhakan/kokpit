@@ -25,7 +25,8 @@
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const S = { db: null, kul: null, ekip: null, durum: null, guncelleme: 0, komutlar: [], tikler: {}, ata: null, secili: null, tumu: false, sekme: 'ozet' };
   try { S.sekme = localStorage.getItem('sb_sekme') || 'ozet'; } catch (e) { /* önemsiz */ }
-  if (S.sekme === 'harita') S.sekme = 'talep';   // v3: Harita artık Operasyon'un içinde
+  if (S.sekme === 'harita') S.sekme = 'talep';
+  if (S.sekme === 'post') S.sekme = 'sosyal';   // 2026-12-13: Post Onayı kaldırıldı, yerini Sosyal aldı   // v3: Harita artık Operasyon'un içinde
 
   /* ---------------- yardımcılar ---------------- */
   const trSaat = (ms) => new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
@@ -197,7 +198,7 @@
   function ciz() {
     // v3 tanıtım turu açıkken menü yeniden çizilirse tur yerini kaybeder; tur bitince bir kez çizilir
     if (S.turAcik) { S.turBekleyen = true; return; }
-    if (poYaziyor()) { PO.bekleyen = true; return; }   // not yazılırken yeniden çizim telefonda klavyeyi kapatıyordu; yazı bitince çizilir
+    if (soYaziyor()) { SO.bekleyen = true; return; }   // metin yazılırken yeniden çizim telefonda klavyeyi kapatıyordu; yazı bitince çizilir
     sesKontrol();
     const d = S.durum || {};
     const now = Date.now();
@@ -220,7 +221,6 @@
       esc(S.ekip ? S.ekip.ad : '') + (d.merkez ? ', kaynak ' + esc(d.merkez) : '') + '</small></div>' +
       '<div class="saat">' + trSaat(now) + '<br><small>' + (S.guncelleme ? (yas < 60000 ? 'az önce güncellendi' : once(S.guncelleme) + ' güncellendi') : 'veri yok') + '</small></div>' +
       '<button class="ikonbtn' + (S.sekme === 'kayit' ? ' on' : '') + '" data-sekme="kayit" id="kayitAc" title="Kayıtlarda ara" aria-label="Kayıtlarda ara">' + ikon('ara') + '</button>' +
-      '<button class="ikonbtn' + (S.sekme === 'post' ? ' on' : '') + '" data-sekme="post" title="Post onayı" aria-label="Post onayı">' + ikon('foto') + poRozet() + '</button>' +
       (window.ReactNativeWebView ? '<button class="ikonbtn" id="bildAyar" title="Bildirim ayarları" aria-label="Bildirim ayarları">' + ikon('zil') + '</button>' : '') +
       (DEMO ? '' : '<button class="ikonbtn" id="cikis" title="Çıkış" aria-label="Çıkış">' + ikon('cikis') + '</button>') + '</header>' +
       (sosList.length && S.sekme !== 'talep' && !(S.sekme === 'ozet' && sosList.some((x) => x.durum !== 'İnceleniyor' && x.durum !== 'Çözüldü')) ? '<a class="sos-bant" href="#" data-sekme="talep">' + ikon('uyari') + (sosList.length > 1 ? sosList.length + ' SOS bildirimi var' : 'SOS bildirimi var') + '<u>Aç</u></a>' : '') +
@@ -575,7 +575,7 @@
 
     // Kayıtlar sekmesi (v3): içerik kalıcı bölümdür, çizimden sonra yerine taşınır
     h += '§kayit§<div id="kayitYer"></div>';
-    h += '§post§<div id="postYer"></div>';
+    h += '§sosyal§<div id="sosyalYer"></div>';
 
     // Karne sekmesi
     h += '§karne§';
@@ -598,6 +598,7 @@
       ['talep', 'op', 'Operasyon', sosList.length ? '!' : aktif.length],
       ['destek', 'destek', 'Destek', destek.length],
       ['sofor', 'sofor', 'Şoförler', ehl.length + bakilmamis],
+      ['sosyal', 'sosyal', 'Sosyal', SO.satirlar.some((x) => x.durum === 'hata' && x.tarih >= soGunEkle(soBugun(), -7)) ? '!' : 0],
       ['karne', 'karne', 'Rapor', kOkunmadi ? '!' : 0]
     ];
     goster += '<nav class="altmenu">' + sekmeler.map((s) => '<button data-sekme="' + s[0] + '" class="' + (s[0] === B ? 'on' : '') + '"><span class="am-ik">' + ikon(s[1]) +
@@ -611,7 +612,7 @@
     if ($('kayitYer') || $('destekBildirimYer')) kayitKur();
     if ($('kayitYer')) { if (KY.bk) KY.el.appendChild(KY.bk); $('kayitYer').appendChild(KY.el); }
     if ($('destekBildirimYer') && KY.bk) $('destekBildirimYer').appendChild(KY.bk);
-    if ($('postYer')) { poKur(); $('postYer').appendChild(PO.el); if (PO.bekleyen) { PO.bekleyen = false; poCiz(); } }
+    if ($('sosyalYer')) { soKur(); $('sosyalYer').appendChild(SO.el); if (SO.bekleyen) { SO.bekleyen = false; soCiz(); } }
     if (odak && odak !== document.activeElement && ((KY.el && KY.el.contains(odak)) || (KY.bk && KY.bk.contains(odak)))) {
       try { odak.focus(); if (odakSec != null) odak.setSelectionRange(odakSec, odakSec); } catch (e) { /* önemsiz */ }
     }
@@ -697,7 +698,6 @@
   }
   function sekmeAc(s) {
     S.sekme = s;
-    PO.gordu = null; PO.acik.clear();
     try { localStorage.setItem('sb_sekme', s); } catch (e) { /* önemsiz */ }
     ciz();
     window.scrollTo(0, 0);
@@ -1299,178 +1299,216 @@
     btn.textContent = eski;
   }
 
-  /* ---------------- Post Onayı (2026-12-07): Higgsfield postlarına ekip ✓/✗ + not ----------------
-     Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan not kaybolmasın diye yalnız kendi içini yeniden çizer. */
-  const PO = { el: null, fotolar: [], oylar: [], filtre: 'hepsi', durum: '', bekleyen: false, gordu: null, acik: new Set() };
-  // "Yeni": son bakıştan sonra başkasının eklediği, henüz oy verilmemiş post. shortcut: bakış zamanı cihazda tutulur (telefonda görülen bilgisayarda yine yeni çıkar); dert olursa tabloya taşı.
-  const poSon = () => { try { return localStorage.getItem('sb_po_son') || ''; } catch (e) { return ''; } };
-  const poYeniMi = (f, son) => f.ekleyen !== S.ekip.ad && f.eklenme > son && !poBenim(f.id).oy;
-  function poRozet() {
-    if (S.sekme === 'post' || !S.ekip) return '';
-    const n = PO.fotolar.filter((x) => poYeniMi(x, poSon())).length;
-    return n ? '<span class="po-nokta" aria-label="' + n + ' yeni post">' + (n > 9 ? '9+' : n) + '</span>' : '';
+  /* ---------------- Sosyal (2026-12-13): paylaşım takvimi (sosyal_kuyruk). Post Onayı'nın yerine geçti. ----------------
+     Kayıtlar gibi bir kez kurulur, her çizimde yerine taşınır; yazılan metin kaybolmasın diye yalnız kendi içini yeniden çizer. */
+  const SO = { el: null, satirlar: [], ay: null, secili: null, duzenle: null, durum: '', bekleyen: false };
+  const SO_AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  const SO_TUR = { tek: 'Tek görsel', kaydirmali: 'Kaydırmalı', reels: 'Reels' };
+  const SO_DURUM = { bekliyor: 'Sırada', gonderiliyor: 'Gönderiliyor', paylasildi: 'Paylaşıldı', atlandi: 'Atlandı', hata: 'Hata' };
+  const soBugun = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });   // YYYY-MM-DD, TR günü
+  const soGunEkle = (g, n) => { const d = new Date(g + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const SO_BLOB = {};   // yalnız demo: yüklenmeden gösterilen dosyalar
+  const soUrl = (yol) => (DEMO ? SO_BLOB[yol] || yol : S.db.storage.from('sosyal').getPublicUrl(yol).data.publicUrl);
+  const soKapak = (s) => (s.tur === 'reels' ? (s.dosyalar[1] ? soUrl(s.dosyalar[1]) : '') : soUrl(s.dosyalar[0]));
+  const soYaziyor = () => !!(SO.el && document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) && SO.el.contains(document.activeElement));
+  const soGenis = () => matchMedia('(min-width:900px)').matches;
+  // Özel gün postu adında bu sözcük geçiyorsa o güne konur. shortcut: dini/oynak günler yalnız 2027 için yazıldı (Diyanet 2027 takvimi); her yıl yenisini ekle.
+  const SO_OZEL = [
+    ['yilbasi', '12-31'], ['18mart', '03-18'], ['23nisan', '04-23'], ['19mayis', '05-19'], ['15temmuz', '07-15'], ['30agustos', '08-30'], ['29ekim', '10-29'],
+    ['ramazan', '2027-03-09'], ['kurban', '2027-05-16'], ['kandil', '2027-01-04'], ['anneler', '2027-05-09'], ['babalar', '2027-06-20']
+  ];
+  function soOzelGun(ad, yarin) {
+    const k = SO_OZEL.find((x) => ad.toLowerCase().includes(x[0]));
+    if (!k) return null;
+    if (k[1].length === 10) return k[1] >= yarin ? k[1] : null;   // geçmişte kalan oynak gün: sıradan post gibi dağıtılır
+    const y = +yarin.slice(0, 4), g = y + '-' + k[1];
+    return g >= yarin ? g : (y + 1) + '-' + k[1];
   }
-  const poYaziyor = () => !!(PO.el && document.activeElement && document.activeElement.dataset && document.activeElement.dataset.not && PO.el.contains(document.activeElement));
-  async function poYukle() {
-    if (!S.db) return;
-    const [f, o] = await Promise.all([
-      S.db.from('post_foto').select('id,yol,ad,ekleyen,eklenme').order('eklenme'),
-      S.db.from('post_oy').select('foto,kim,oy,yorum')
-    ]);
-    if (f.error || o.error) { PO.durum = 'Postlar okunamadı. Sayfayı yenile.'; } else { PO.fotolar = f.data; PO.oylar = o.data; }
-    if (PO.el) poCiz();
-    if (S.sekme !== 'post') ciz();   // üstteki simgede yeni sayısı güncellensin
+  const soSlug = (ad) => ad.toLowerCase().replace(/\.[^.]+$/, '').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  async function soYukle() {
+    if (DEMO) { if (!SO.satirlar.length) SO.satirlar = soDemo(); }
+    else if (S.db) {
+      const r = await S.db.from('sosyal_kuyruk').select('id,tarih,saat,tur,dosyalar,metin,durum,hata,erisim,paylasma').order('tarih').order('saat');
+      if (r.error) SO.durum = 'Takvim okunamadı. Sayfayı yenile.'; else SO.satirlar = r.data;
+    }
+    if (SO.el) { if (soYaziyor()) SO.bekleyen = true; else soCiz(); }   // yazılırken arka plan yenilemesi bekler
+    if (S.sekme !== 'sosyal') ciz();   // alt menüdeki hata işareti güncellensin
   }
-  const poVideo = (yol) => /\.(mp4|mov|webm)$/i.test(yol);
-  const PO_TUR = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
-  const poUrl = (yol) => S.db.storage.from('post-onay').getPublicUrl(yol).data.publicUrl;
-  const poBenim = (id) => PO.oylar.find((o) => o.foto === id && o.kim === S.ekip.ad) || {};
-  function poSonuc(id) {
-    const o = PO.oylar.filter((x) => x.foto === id && x.oy);
-    if (!o.length) return null;
-    const e = o.filter((x) => x.oy === 'evet').length;
-    return e === o.length ? 'ok' : e === 0 ? 'ret' : 'mix';
+  function soDemo() {
+    const b = soBugun(), s = (n, tur, durum, metin) => ({ id: 'd' + n, tarih: soGunEkle(b, n), saat: '20:00:00', tur, dosyalar: ['kokpit-logo.png'], metin, durum, hata: durum === 'hata' ? 'Instagram görseli alamadı' : null, erisim: durum === 'paylasildi' ? { goruntulenme: 812, begeni: 47 } : null });
+    return [s(-3, 'tek', 'paylasildi', 'Örnek paylaşılmış post'), s(-1, 'tek', 'hata', ''), s(0, 'tek', 'bekliyor', 'Bu akşam 20:00'), s(1, 'reels', 'bekliyor', 'Reels örneği'), s(2, 'kaydirmali', 'atlandi', ''), s(4, 'tek', 'bekliyor', '')];
   }
-  async function poKaydet(id, degisim) {
-    const m = poBenim(id);
-    const satir = { foto: id, kim: S.ekip.ad, oy: m.oy || null, yorum: m.yorum || '', zaman: new Date().toISOString(), ...degisim };
-    PO.oylar = PO.oylar.filter((o) => !(o.foto === id && o.kim === S.ekip.ad)).concat(satir); poCiz();
-    const { error } = await S.db.from('post_oy').upsert(satir, { onConflict: 'foto,kim' });
-    PO.durum = error ? 'Kaydedilemedi: ' + error.message : 'Kaydedildi.'; poCiz();
+  async function soGuncelle(id, degisim, mesaj) {
+    if (DEMO) { Object.assign(SO.satirlar.find((x) => x.id === id), degisim); SO.durum = mesaj; return soCiz(); }
+    const r = await S.db.from('sosyal_kuyruk').update(degisim).eq('id', id).select('id');
+    SO.durum = r.error ? 'Kaydedilemedi: ' + r.error.message : !r.data.length ? 'Kaydedilemedi: bu post artık değiştirilemiyor (paylaşılmış olabilir).' : mesaj;
+    await soYukle(); soCiz();
   }
-  async function poSil(f) {
-    const { error } = await S.db.from('post_foto').delete().eq('id', f.id);
-    if (error) { PO.durum = 'Silinemedi: ' + error.message; return poCiz(); }
-    await S.db.storage.from('post-onay').remove(poVideo(f.yol) ? [f.yol, f.yol + '.jpg'] : [f.yol]);
-    PO.durum = '“' + (f.ad || 'Post') + '” silindi.'; poYukle();
+  // Instagram yalnız JPEG kabul eder, en geniş 1440 px
+  async function soJpeg(d) {
+    const r = await createImageBitmap(d), o = Math.min(1, 1440 / r.width);
+    const c = document.createElement('canvas'); c.width = Math.round(r.width * o); c.height = Math.round(r.height * o);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(r, 0, 0, c.width, c.height);
+    return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9));
   }
-  // Higgsfield PNG'leri 4-5 MB; telefonda hızlı açılsın diye en uzun kenar 1600 px JPEG'e küçültülür. Olmazsa asıl dosya gider.
-  async function poKucult(d) {
-    try {
-      const r = await createImageBitmap(d);
-      const o = Math.min(1, 1600 / Math.max(r.width, r.height));
-      const c = document.createElement('canvas'); c.width = Math.round(r.width * o); c.height = Math.round(r.height * o);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(r, 0, 0, c.width, c.height);
-      const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
-      return b && b.size < d.size ? b : d;
-    } catch (e) { return d; }
-  }
-  // Videonun 1. saniyesinden kapak resmi; çözülemezse (ör. bazı iPhone .mov) kapaksız devam
-  async function poKapak(d) {
-    const v = document.createElement('video'), u = URL.createObjectURL(d);
-    try {
-      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
-      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 15000); });
-      v.currentTime = Math.min(1, (v.duration || 0) / 2);
-      await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 4000); });
-      const o = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight));
-      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * o); c.height = Math.round(v.videoHeight * o);
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      return await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8));
-    } catch (e) { return null; } finally { URL.revokeObjectURL(u); }
-  }
-  async function poEkle(dosyalar) {
+  // Seçilen dosyalar kuyruğa: özel gün postu kendi gününe, diğerleri yarından itibaren boş günlere (seri harfleri sırayla karışık).
+  // Daha önce eklenen dosya (aynı ad) atlanır; klasör her seferinde baştan seçilebilir.
+  // Klasörde metinler.json varsa: { "dosya-adi": "metin", "_tarih": {ad: gün}, "_kaydirmali": [[ad, ad...]], "_atla": [ad] }.
+  // Metni boş kalmış eski postların metni de buradan doldurulur.
+  async function soEkle(dosyalar, kaydirmali) {
+    const taban = (ad) => ad.replace(/\.[^.]+$/, '');
+    let M = {};
+    const mj = dosyalar.find((f) => f.name === 'metinler.json');
+    if (mj) { try { M = JSON.parse(await mj.text()); } catch (e) { SO.durum = 'metinler.json okunamadı: ' + e.message; return soCiz(); } }
+    const atla = new Set(M._atla || []), sabit = M._tarih || {}, metin = (ad) => (typeof M[ad] === 'string' ? M[ad] : '');
+    const yolu = (f) => 'postlar/' + soSlug(f.name) + (/\.(mp4|mov)$/i.test(f.name) ? '.' + f.name.split('.').pop().toLowerCase() : '.jpg');
+    const hepsi = dosyalar.filter((f) => !f.name.startsWith('.') && (f.webkitRelativePath || '').split('/').length <= 2 && /\.(png|jpe?g|webp|mp4|mov)$/i.test(f.name) && !atla.has(taban(f.name)))
+      .map((f) => ({ f, ad: taban(f.name), vid: /\.(mp4|mov)$/i.test(f.name), yol: yolu(f) }));
+    // Metni boş eski postlar
+    let doldu = 0;
+    for (const s of SO.satirlar.filter((x) => !x.metin && ['bekliyor', 'atlandi', 'hata'].includes(x.durum))) {
+      const x = hepsi.find((h) => h.yol === s.dosyalar[0]); if (!x || !metin(x.ad)) continue;
+      if (DEMO) s.metin = metin(x.ad); else if ((await S.db.from('sosyal_kuyruk').update({ metin: metin(x.ad) }).eq('id', s.id).select('id')).data?.length) doldu++;
+      if (DEMO) doldu++;
+    }
+    const var_ = new Set(SO.satirlar.flatMap((x) => x.dosyalar));
+    const uygun = hepsi.filter((x) => !var_.has(x.yol)).sort((a, b) => a.f.name.localeCompare(b.f.name, 'tr', { numeric: true }));
+    if (!uygun.length) { SO.durum = doldu ? doldu + ' postun metni dolduruldu. Yeni dosya yok.' : 'Yeni dosya yok, hepsi zaten takvimde.'; return soYukle(); }
+    // Başlangıç: yarın ya da metinler.json'daki _baslangic (hangisi sonraysa). Her gün 1 post; Reels ayrı: haftada 3 (Pzt/Çar/Cum 12:30).
+    const yarin = [soGunEkle(soBugun(), 1), M._baslangic || ''].sort().pop();
+    const gunler = (reels) => new Set(SO.satirlar.filter((x) => x.durum !== 'atlandi' && (x.tur === 'reels') === reels).map((x) => x.tarih));
+    const dolu = gunler(false), doluR = gunler(true);
+    const reelsGunu = (g) => [1, 3, 5].includes(new Date(g + 'T12:00:00Z').getUTCDay());
+    // Gönderiler: elle kaydırmalı seçilince hepsi tek post; metinler.json'daki kaydırmalı gruplar tek post; kalanlar dosya başına bir post
+    let gon;
+    if (kaydirmali) gon = [{ ad: uygun[0].ad, parca: uygun, tur: 'kaydirmali' }];
+    else {
+      const kullanildi = new Set();
+      gon = (M._kaydirmali || []).map((grup) => uygun.filter((x) => grup.includes(x.ad))).filter((p) => p.length > 1)
+        .map((p) => { p.forEach((x) => kullanildi.add(x)); return { ad: p[0].ad, parca: p, tur: 'kaydirmali' }; });
+      gon = gon.concat(uygun.filter((x) => !kullanildi.has(x)).map((x) => ({ ad: x.ad, parca: [x], tur: x.vid ? 'reels' : 'tek' })));
+    }
+    gon.forEach((g) => { const t = sabit[g.ad] >= yarin ? sabit[g.ad] : soOzelGun(g.ad, yarin); if (t) { g.tarih = t; (g.tur === 'reels' ? doluR : dolu).add(t); } });
+    const seri = {}; gon.filter((g) => !g.tarih).forEach((g) => { const k = (g.ad.match(/^[A-Za-z]*/) || [''])[0].toUpperCase(); (seri[k] = seri[k] || []).push(g); });
+    const kuyruk = [], gruplar = Object.values(seri);
+    while (gruplar.some((q) => q.length)) gruplar.forEach((q) => { if (q.length) kuyruk.push(q.shift()); });
+    let gun = yarin;
+    kuyruk.filter((g) => g.tur !== 'reels').forEach((g) => { while (dolu.has(gun)) gun = soGunEkle(gun, 1); g.tarih = gun; dolu.add(gun); });
+    gun = yarin;
+    kuyruk.filter((g) => g.tur === 'reels').forEach((g) => { while (doluR.has(gun) || !reelsGunu(gun)) gun = soGunEkle(gun, 1); g.tarih = gun; doluR.add(gun); });
     let ok = 0;
-    for (const asil of dosyalar) {
-      PO.durum = 'Yükleniyor: ' + asil.name + ' (' + (ok + 1) + '/' + dosyalar.length + ')'; poCiz();
-      // Bazı telefonlar türü boş verir; uzantıdan bul
-      const tur = asil.type || ({ mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', png: 'image/png', webp: 'image/webp' }[(asil.name.split('.').pop() || '').toLowerCase()] || 'image/jpeg');
-      const vid = tur.startsWith('video/');
-      if (vid && asil.size > 50 * 1048576) { PO.durum = asil.name + ' çok büyük (' + Math.round(asil.size / 1048576) + ' MB). Video en fazla 50 MB olabilir.'; poCiz(); continue; }
-      const k0 = vid ? asil : await poKucult(asil), d = { name: asil.name, type: vid ? tur : (k0.type || tur) };
-      const yol = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + (PO_TUR[d.type] || 'jpg');
-      const y = await S.db.storage.from('post-onay').upload(yol, k0, { contentType: d.type });
-      if (y.error) { PO.durum = d.name + ' yüklenemedi: ' + y.error.message; poCiz(); continue; }
-      if (vid) { const kp = await poKapak(asil); if (kp) await S.db.storage.from('post-onay').upload(yol + '.jpg', kp, { contentType: 'image/jpeg' }); }
-      const k = await S.db.from('post_foto').insert({ yol, ad: d.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), ekleyen: S.ekip.ad });
-      if (k.error) { PO.durum = d.name + ' kaydedilemedi: ' + k.error.message; poCiz(); continue; }
+    for (const g of gon) {
+      SO.durum = 'Yükleniyor: ' + g.ad + ' (' + (ok + 1) + '/' + gon.length + ')'; soCiz();
+      const yollar = [];
+      for (const x of g.parca) {
+        if (x.vid && x.f.size > 50 * 1048576) { SO.durum = x.f.name + ' çok büyük (en fazla 50 MB).'; break; }
+        if (DEMO) { SO_BLOB[x.yol] = URL.createObjectURL(x.f); yollar.push(x.yol); continue; }
+        let veri; try { veri = x.vid ? x.f : await soJpeg(x.f); } catch (e) { veri = null; }
+        if (!veri) { SO.durum = x.f.name + ' okunamadı.'; break; }
+        const y = await S.db.storage.from('sosyal').upload(x.yol, veri, { contentType: x.vid ? (x.f.type || 'video/mp4') : 'image/jpeg', upsert: true });
+        if (y.error) { SO.durum = x.f.name + ' yüklenemedi: ' + y.error.message; break; }
+        yollar.push(x.yol);
+      }
+      if (yollar.length !== g.parca.length) { soCiz(); continue; }
+      const satir = { tarih: g.tarih, saat: g.tur === 'reels' ? '12:30' : '20:00', tur: g.tur, dosyalar: yollar, metin: metin(g.ad).slice(0, 2200) };
+      if (DEMO) SO.satirlar.push({ ...satir, id: 'y' + Math.random(), durum: 'bekliyor' });
+      else { const k = await S.db.from('sosyal_kuyruk').insert(satir); if (k.error) { SO.durum = g.ad + ' takvime eklenemedi: ' + k.error.message; soCiz(); continue; } }
       ok++;
     }
-    if (ok) PO.durum = ok + ' dosya eklendi.';
-    poYukle();
+    const bos = gon.filter((g) => !metin(g.ad)).length;
+    if (ok) SO.durum = ok + ' post takvime eklendi' + (doldu ? ', ' + doldu + ' postun metni dolduruldu' : '') + '. Son gün: ' + gon.map((g) => g.tarih).sort().pop().split('-').reverse().join('.') + '.' + (bos ? ' ' + bos + ' postun metni yok, yazmayı unutma.' : '');
+    soYukle();
   }
-  function poKur() {
-    if (PO.el) return;
-    PO.el = document.createElement('div');
-    PO.el.addEventListener('click', (e) => {
+  function soKur() {
+    if (SO.el) return;
+    SO.el = document.createElement('div');
+    if (!SO.ay) SO.ay = soBugun().slice(0, 7);
+    if (DEMO && !SO.satirlar.length) SO.satirlar = soDemo();
+    SO.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      const f = PO.fotolar.find((x) => x.id === b.dataset.id);
-      if (b.dataset.filtre) { PO.filtre = b.dataset.filtre; poCiz(); }
-      else if (b.dataset.ac) { PO.acik.add(b.dataset.ac); poCiz(); }
-      else if (b.dataset.kucult) { PO.acik.delete(b.dataset.kucult); poCiz(); }
-      else if (b.dataset.oy && f) { const m = poBenim(f.id); PO.acik.add(f.id); poKaydet(f.id, { oy: m.oy === b.dataset.oy ? null : b.dataset.oy }); }
-      else if (b.dataset.buyut && f) { const d = PO.el.querySelector('.po-buyuk'); d.querySelector('img').src = poUrl(f.yol); d.showModal(); }
-      else if (b.classList.contains('po-sil') && f) {   // iki adım: "Sil" → 4 sn içinde "Emin misin?"
-        if (!b.classList.contains('emin')) { b.classList.add('emin'); b.textContent = 'Emin misin? Sil'; setTimeout(() => { b.classList.remove('emin'); b.textContent = 'Sil'; }, 4000); }
-        else poSil(f);
+      if (soYaziyor()) document.activeElement.blur();   // düğmeye basınca yazma biter, yoksa yeniden çizim bekler
+      const s = SO.satirlar.find((x) => x.id === b.dataset.id);
+      if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
+      else if (b.dataset.gun) { SO.secili = b.dataset.gun; SO.duzenle = null; SO.durum = ''; soCiz(); if (!soGenis()) window.scrollTo(0, 0); }
+      else if (b.dataset.geri) { SO.secili = null; soCiz(); }
+      else if (b.dataset.duzenle && s) { SO.duzenle = s.id; soCiz(); const t = SO.el.querySelector('textarea'); if (t) t.focus(); }
+      else if (b.dataset.vazgec) { SO.duzenle = null; soCiz(); }
+      else if (b.dataset.kaydet && s) { const v = SO.el.querySelector('textarea').value.slice(0, 2200); SO.duzenle = null; soGuncelle(s.id, { metin: v }, 'Metin kaydedildi.'); }
+      else if (b.dataset.tasi && s) {
+        const g = SO.el.querySelector('[data-tarih="' + s.id + '"]').value;
+        if (!g || g < soBugun()) { SO.durum = 'Bugün ya da sonrası bir gün seç.'; return soCiz(); }
+        SO.secili = g; SO.ay = g.slice(0, 7); soGuncelle(s.id, { tarih: g }, 'Post ' + g.split('-').reverse().join('.') + ' gününe taşındı.');
       }
+      else if (b.dataset.yeni && s) soGuncelle(s.id, { durum: b.dataset.yeni }, b.dataset.yeni === 'atlandi' ? 'Bu gün atlandı, post paylaşılmayacak.' : 'Post yeniden sıraya alındı.');
     });
-    // Not kutusundan çıkınca (başka nota geçmediyse) bekletilen çizimi yap
-    PO.el.addEventListener('focusout', () => setTimeout(() => {
-      if (!PO.bekleyen || poYaziyor()) return;
-      PO.bekleyen = false; ciz(); poCiz();
-    }, 0));
-    PO.el.addEventListener('change', (e) => {
-      if (e.target.id === 'poDosya') { poEkle([...e.target.files]); e.target.value = ''; }
-      else if (e.target.dataset.not) { const v = e.target.value.slice(0, 1000); if (v !== (poBenim(e.target.dataset.not).yorum || '')) poKaydet(e.target.dataset.not, { yorum: v }); }
+    SO.el.addEventListener('change', (e) => {
+      const f = [...(e.target.files || [])]; if (!f.length) return;
+      const kay = e.target.id === 'soDosya' && f.filter((x) => !/\.(mp4|mov)$/i.test(x.name)).length > 1 &&
+        confirm(f.length + ' görsel seçtin. Hepsi TEK bir kaydırmalı post olsun mu?\n\nTamam: tek kaydırmalı post\nİptal: her biri ayrı gün');
+      soEkle(f, kay); e.target.value = '';
     });
-    poCiz();
+    SO.el.addEventListener('focusout', () => setTimeout(() => { if (SO.bekleyen && !soYaziyor()) { SO.bekleyen = false; ciz(); } }, 0));
+    matchMedia('(min-width:900px)').addEventListener('change', () => soCiz());
+    soCiz();
   }
-  function poCiz() {
-    if (!PO.el || !S.ekip) return;
-    if (poYaziyor()) { PO.bekleyen = true; return; }
-    const odak = document.activeElement, odakId = odak && odak.dataset && odak.dataset.not, sec = odak && odak.selectionStart, odakDeger = odakId ? odak.value : '';
-    const F = PO.fotolar, yon = S.ekip.rol === 'yonetici';
-    if (S.sekme === 'post') {   // bu bakışta rozetler kalsın, bir sonrakinde gitsin
-      if (PO.gordu == null) PO.gordu = poSon();
-      const enSon = F.reduce((a, x) => (x.eklenme > a ? x.eklenme : a), '');
-      if (enSon > poSon()) { try { localStorage.setItem('sb_po_son', enSon); } catch (e) { /* önemsiz */ } }
+  function soTakvim() {
+    const [y, m] = SO.ay.split('-').map(Number), bugun = soBugun();
+    const ilk = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, gunSay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    let h = '<div class="so-ayust"><button class="so-ok" data-ay="-1" aria-label="Önceki ay">‹</button><b>' + SO_AY[m - 1] + ' ' + y + '</b><button class="so-ok" data-ay="1" aria-label="Sonraki ay">›</button></div>' +
+      '<div class="so-takvim">' + ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map((g) => '<span class="so-gad">' + g + '</span>').join('') + '<span></span>'.repeat(ilk);
+    for (let d = 1; d <= gunSay; d++) {
+      const g = SO.ay + '-' + String(d).padStart(2, '0'), l = SO.satirlar.filter((x) => x.tarih === g), s = l.find((x) => x.durum !== 'atlandi' && x.tur !== 'reels') || l.find((x) => x.durum !== 'atlandi') || l[0];
+      const k = s && soKapak(s);
+      h += '<button class="so-gun' + (g === bugun ? ' bugun' : '') + (g === SO.secili ? ' secili' : '') + (s ? ' ' + s.durum : '') + (g < bugun ? ' gecmis' : '') + '" data-gun="' + g + '" aria-label="' +
+        d + ' ' + SO_AY[m - 1] + (s ? ', ' + SO_TUR[s.tur] + ', ' + SO_DURUM[s.durum] : ', boş') + '">' +
+        (k ? '<img loading="lazy" src="' + esc(k) + '" alt="">' : s ? '<i class="so-oyn">▶</i>' : '') + '<span class="so-no">' + d + '</span>' +
+        (l.some((x) => x.tur === 'reels' && x.durum !== 'atlandi') ? '<span class="so-r">Reels</span>' : '') + (l.length > 1 ? '<span class="so-r">+' + (l.length - 1) + '</span>' : '') +
+        (s && s.durum === 'hata' ? '<span class="so-h">!</span>' : '') + '</button>';
     }
-    const yeniSay = F.filter((x) => poYeniMi(x, PO.gordu || '')).length;
-    const sz = {
-      hepsi: () => true, bekleyen: (x) => !poBenim(x.id).oy,
-      onay: (x) => poSonuc(x.id) === 'ok', ret: (x) => ['ret', 'mix'].includes(poSonuc(x.id))
-    };
-    const cip = (k, ad) => '<button class="ky-cip" data-filtre="' + k + '" aria-pressed="' + (PO.filtre === k) + '">' + ad + ' ' + F.filter(sz[k]).length + '</button>';
-    // Oy verdiklerin küçük kutucuğa iner; dokununca açılır. Bu bakışta oy verdiğin açık kalır (not yazabilesin).
-    const liste = F.filter(sz[PO.filtre]).filter((x) => !poBenim(x.id).oy || PO.acik.has(x.id));
-    const kucuk = F.filter(sz[PO.filtre]).filter((x) => poBenim(x.id).oy && !PO.acik.has(x.id));
-    // Videonun kapağı yüklemede çıkarılan "<yol>.jpg"; yoksa kutucukta yalnız ▶ görünür
-    const poMedya = (f, mini) => !poVideo(f.yol) ? '<img loading="lazy" src="' + esc(poUrl(f.yol)) + '" alt="' + esc(f.ad || 'Post') + '">'
-      : mini ? '<img loading="lazy" src="' + esc(poUrl(f.yol + '.jpg')) + '" alt="" onerror="this.remove()"><span class="po-oynat">▶</span>'
-      : '<video src="' + esc(poUrl(f.yol)) + '" controls playsinline preload="none" poster="' + esc(poUrl(f.yol + '.jpg')) + '"></video>';
-    let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Post onayı</h2>' +
-      (yon ? '<label class="btn yesil po-ekle">+ Foto / video ekle<input id="poDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" multiple hidden></label>' : '') + '</div>' +
-      '<p style="margin:0 0 8px;color:var(--soluk)">Beğendiğine ✓, beğenmediğine ✗ bas, istersen not yaz. Herkes kimin neyi seçtiğini görür.</p>' +
-      (yeniSay ? '<p class="po-yenibilgi">🔔 ' + yeniSay + ' yeni post var, “Yeni” etiketlileri gözden geçir.</p>' : '') +
-      '<div class="ky-cipler">' + cip('hepsi', 'Hepsi') + cip('bekleyen', 'Oy vermediklerim') + cip('onay', 'Herkes beğendi') + cip('ret', 'Beğenilmeyen var') + '</div>' +
-      (PO.durum ? '<p role="status" style="margin:0;color:var(--soluk)">' + esc(PO.durum) + '</p>' : '') + '</div>';
-    h += '<div class="po-izgara">' + (liste.length ? liste.map((f) => {
-      const m = poBenim(f.id), sn = poSonuc(f.id), no = F.indexOf(f) + 1;
-      const digerleri = PO.oylar.filter((o) => o.foto === f.id && o.kim !== S.ekip.ad && (o.oy || o.yorum));
-      // Video kartın içinde kendi düğmeleriyle oynar (Android uygulamasında açılır pencerede görüntü çıkmıyordu)
-      const etiket = poVideo(f.yol) ? 'div' : 'button';
-      return '<div class="po-kart"><' + etiket + ' class="po-resim" data-buyut="1" data-id="' + esc(f.id) + '" aria-label="Büyüt">' +
-        poMedya(f) + '<span class="po-no">' + String(no).padStart(2, '0') + '</span>' +
-        (poYeniMi(f, PO.gordu || '') ? '<span class="po-yeni">Yeni</span>' : '') +
-        (sn ? '<span class="po-sonuc ' + sn + '">' + (sn === 'ok' ? 'Onaylı' : sn === 'ret' ? 'Reddedildi' : 'Karışık') + '</span>' : '') + '</' + etiket + '>' +
-        '<div class="po-ic">' + (yon || m.oy ? '<div style="text-align:right">' +
-          (m.oy ? '<button class="po-sil po-kucult" data-kucult="' + esc(f.id) + '">Küçült</button>' : '') +
-          (yon ? '<button class="po-sil" data-id="' + esc(f.id) + '">Sil</button>' : '') + '</div>' : '') +
-        '<div class="po-oy"><button class="e" data-oy="evet" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'evet') + '">✓ Beğendim</button>' +
-        '<button class="h" data-oy="hayir" data-id="' + esc(f.id) + '" aria-pressed="' + (m.oy === 'hayir') + '">✗ Beğenmedim</button></div>' +
-        '<textarea rows="2" data-not="' + esc(f.id) + '" placeholder="Not ekle (ör. yazı biraz büyük olsun)" aria-label="Notun">' + esc(m.yorum || '') + '</textarea>' +
-        (digerleri.length ? '<div class="po-diger">' + digerleri.map((o) => '<div><b>' + esc(o.kim) + '</b> ' +
-          (o.oy ? '<span class="' + (o.oy === 'evet' ? 'e">✓ beğendi' : 'h">✗ beğenmedi') + '</span>' : '') +
-          (o.yorum ? '<p>' + esc(o.yorum) + '</p>' : '') + '</div>').join('') + '</div>' : '') +
-        '</div></div>';
-    }).join('') : '<div class="kart" style="grid-column:1/-1;text-align:center;color:var(--soluk)">' + (kucuk.length ? 'Hepsine oy verdin 👍 Aşağıdan istediğini açabilirsin.' : F.length ? 'Bu süzgece uyan post yok.' : 'Henüz post yok.' + (yon ? ' “Foto / video ekle” ile yükle.' : '')) + '</div>') + '</div>';
-    if (kucuk.length) h += '<div class="kart"><h2 style="margin:0 0 8px">Oy verdiklerin <span>' + kucuk.length + ' · açmak için dokun</span></h2><div class="po-mini">' +
-      kucuk.map((f) => '<button data-ac="' + esc(f.id) + '" aria-label="' + esc((f.ad || 'Post') + ' aç') + '">' + poMedya(f, true) +
-        '<span class="po-no">' + String(F.indexOf(f) + 1).padStart(2, '0') + '</span><i class="' + (poBenim(f.id).oy === 'evet' ? 'e">✓' : 'h">✗') + '</i></button>').join('') + '</div></div>';
-    h += '<dialog class="po-buyuk" onclick="this.close()"><img alt=""></dialog>';
-    PO.el.innerHTML = h;
-    if (odakId) { const t = PO.el.querySelector('[data-not="' + odakId + '"]'); if (t) { t.value = odakDeger; t.focus(); try { t.setSelectionRange(sec, sec); } catch (x) { /* önemsiz */ } } }
+    return h + '</div>';
+  }
+  function soAyrinti() {
+    const yon = S.ekip.rol === 'yonetici', g = SO.secili;
+    if (!g) return '<div class="so-bos">Bir güne dokun, o günün postu burada açılır.</div>';
+    const l = SO.satirlar.filter((x) => x.tarih === g), [y, m, d] = g.split('-');
+    let h = '<h2 style="margin:0 0 10px">' + +d + ' ' + SO_AY[m - 1] + ' ' + y + '</h2>';
+    if (!l.length) return h + '<div class="so-bos">Bu gün boş, paylaşım yok.</div>';
+    return h + l.map((s) => {
+      const de = yon && ['bekliyor', 'atlandi', 'hata'].includes(s.durum);
+      const medya = s.tur === 'reels' ? '<video src="' + esc(soUrl(s.dosyalar[0])) + '" controls playsinline preload="metadata"' + (s.dosyalar[1] ? ' poster="' + esc(soUrl(s.dosyalar[1])) + '"' : '') + '></video>'
+        : '<div class="so-medya">' + s.dosyalar.map((f) => '<img loading="lazy" src="' + esc(soUrl(f)) + '" alt="">').join('') + '</div>';
+      return '<div class="so-post ' + s.durum + '">' + medya +
+        '<p class="so-bilgi"><b>' + esc(String(s.saat).slice(0, 5)) + '</b> · ' + SO_TUR[s.tur] + (s.dosyalar.length > 1 && s.tur !== 'reels' ? ' (' + s.dosyalar.length + ')' : '') +
+        ' · <span class="so-d ' + s.durum + '">' + SO_DURUM[s.durum] + '</span></p>' +
+        (s.hata ? '<p class="so-hata">' + esc(s.hata) + '</p>' : '') +
+        (s.erisim ? '<p class="so-bilgi">' + Object.entries(s.erisim).map(([a, v]) => esc(a) + ': <b>' + esc(v) + '</b>').join(' · ') + '</p>' : '') +
+        (SO.duzenle === s.id
+          ? '<textarea rows="7" maxlength="2200" aria-label="Post metni">' + esc(s.metin) + '</textarea><div class="ikili"><button class="btn yesil" data-kaydet="1" data-id="' + esc(s.id) + '">Kaydet</button><button class="btn" data-vazgec="1">Vazgeç</button></div>'
+          : '<div class="so-metin' + (s.metin ? '' : ' yok') + '">' + (s.metin ? esc(s.metin) : 'Metin yok. Bu haliyle yazısız paylaşılır.') + '</div>') +
+        (de && SO.duzenle !== s.id ? '<div class="so-islem">' +
+          '<button class="btn" data-duzenle="1" data-id="' + esc(s.id) + '">Metni düzelt</button>' +
+          '<div class="so-tasi"><input type="date" min="' + soBugun() + '" value="' + esc(s.tarih) + '" data-tarih="' + esc(s.id) + '" aria-label="Yeni gün"><button class="btn" data-tasi="1" data-id="' + esc(s.id) + '">Güne taşı</button></div>' +
+          (s.durum === 'bekliyor' ? '<button class="btn kirmizi" data-yeni="atlandi" data-id="' + esc(s.id) + '">Bu günü atla</button>'
+            : '<button class="btn yesil" data-yeni="bekliyor" data-id="' + esc(s.id) + '">' + (s.durum === 'hata' ? 'Tekrar dene' : 'Geri al, paylaşılsın') + '</button>') + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+  function soCiz() {
+    if (!SO.el || !S.ekip) return;
+    const yon = S.ekip.rol === 'yonetici', b = soBugun(), genis = soGenis();
+    const dolu = new Set(SO.satirlar.filter((x) => x.tarih >= b && x.tarih < soGunEkle(b, 30) && x.durum === 'bekliyor' && x.tur !== 'reels').map((x) => x.tarih)).size;
+    let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Sosyal medya takvimi</h2>' +
+      (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
+        '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label></div>' : '') + '</div>' +
+      '<p style="margin:0;color:var(--soluk)">Her gün 20:00\'de Instagram ve Facebook\'ta kendiliğinden paylaşılır. Önümüzdeki 30 günün <b style="color:' + (dolu < 7 ? 'var(--kirmizi)' : 'var(--yazi)') + '">' + dolu + '</b> günü dolu.</p>' +
+      (SO.durum ? '<p role="status" style="margin:6px 0 0;font-weight:700">' + esc(SO.durum) + '</p>' : '') + '</div>';
+    if (genis) h += '<div class="so-duzen"><div class="kart">' + soTakvim() + '</div><div class="kart so-sag">' + soAyrinti() + '</div></div>';
+    else if (SO.secili) h += '<button class="btn so-geri" data-geri="1">← Takvim</button><div class="kart">' + soAyrinti() + '</div>';
+    else h += '<div class="kart">' + soTakvim() + '</div>';
+    const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
+    SO.el.innerHTML = h;
+    if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
   }
 
   /* ---------------- v3 Kayıtlar: arama + uygulama bildirimi ----------------
@@ -1783,10 +1821,9 @@
         if (p.new && p.new.veri) { S.durum = p.new.veri; S.guncelleme = Math.min(Date.parse(p.new.guncelleme), Date.now()); ciz(); }
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'komutlar' }, () => komutlariYukle())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'post_foto' }, () => poYukle())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'post_oy' }, () => poYukle())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sosyal_kuyruk' }, () => soYukle())
       .subscribe();
-    poYukle();
+    soYukle();
     // Canlı bağlantı koparsa diye yedek yenileme + süreleri güncel tut
     setInterval(() => { if (!document.hidden) durumYukle(); }, 20000);
     setInterval(() => { if (!document.hidden) komutlariYukle(); }, 15000);
