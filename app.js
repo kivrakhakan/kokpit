@@ -1338,7 +1338,7 @@
     if (S.sekme !== 'sosyal') ciz();   // alt menüdeki hata işareti güncellensin
   }
   function soDemo() {
-    const b = soBugun(), s = (n, tur, durum, metin) => ({ id: 'd' + n, tarih: soGunEkle(b, n), saat: '20:00:00', tur, dosyalar: ['kokpit-logo.png'], metin, durum, hata: durum === 'hata' ? 'Instagram görseli alamadı' : null, erisim: durum === 'paylasildi' ? { goruntulenme: 812, begeni: 47 } : null });
+    const b = soBugun(), s = (n, tur, durum, metin) => ({ id: 'd' + n, tarih: soGunEkle(b, n), saat: '20:00:00', tur, dosyalar: ['kokpit-logo.png'], metin, durum, hata: durum === 'hata' ? 'Instagram görseli alamadı' : null, erisim: durum === 'paylasildi' ? { begeni: 47, yorum: 6, gonderim: 12, goruntulenme: 812, yeni_yorum: 2 } : null });
     return [s(-3, 'tek', 'paylasildi', 'Örnek paylaşılmış post'), s(-1, 'tek', 'hata', ''), s(0, 'tek', 'bekliyor', 'Bu akşam 20:00'), s(1, 'reels', 'bekliyor', 'Reels örneği'), s(2, 'kaydirmali', 'atlandi', ''), s(4, 'tek', 'bekliyor', '')];
   }
   async function soGuncelle(id, degisim, mesaj) {
@@ -1466,7 +1466,8 @@
       const b = e.target.closest('button'); if (!b) return;
       if (soYaziyor()) document.activeElement.blur();   // düğmeye basınca yazma biter, yoksa yeniden çizim bekler
       const s = SO.satirlar.find((x) => x.id === b.dataset.id);
-      if (b.dataset.kare) bildir(b.dataset.kare);
+      if (b.dataset.hesap || b.dataset.hesapcik || b.dataset.bolum || b.dataset.gonderi) soGez(b.dataset);
+      else if (b.dataset.kare) bildir(b.dataset.kare);
       else if (b.dataset.st) { const i = SO_TAKIP[+b.dataset.st]; tikle({ no: soTakipNo(i), ad: i[2] }, b); }
       else if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
       else if (b.dataset.gun) { SO.secili = b.dataset.gun; SO.duzenle = null; SO.durum = ''; soCiz(); if (!soGenis()) window.scrollTo(0, 0); }
@@ -1595,22 +1596,93 @@
     SO_TAKIP.filter((i) => i[1] === 'hafta').forEach((i) => { h += satir(i[2], haftalar, ilkTik, (g) => kimNe(S.tikler['sm:' + i[0] + ':' + g]), true); });
     return h;
   }
+  /* Sosyal v2 (2026-12-13, kullanıcı tasarımı): önce hesap seçilir (kutucuklar), seçilen hesaba logo büyüyerek girilir;
+     hesabın içinde Gönderiler (Instagram profili gibi ızgara: başarı + yeni yorum rozeti) / Takvim / Görevler. */
+  // shortcut: hesaplar sabit; aynı kuyruk iki hesaba da gider. Yeni hesap gelince buraya ekle (ileride tabloya taşı).
+  const SO_HESAP = [
+    { id: 'ig', platform: 'Instagram', ad: 'Şoför Bey', kul: '@soforbey' },
+    { id: 'fb', platform: 'Facebook', ad: 'Şoför Bey', kul: 'Facebook sayfası' }
+  ];
+  // erisim (Meta istatistiği, Edge Function doldurur): { ig: {begeni, yorum, gonderim, kaydetme, goruntulenme, yeni_yorum}, fb: {...} }
+  const soIst = (s, h) => (s.erisim && (s.erisim[h] || s.erisim)) || {};
+  const soYeniYorum = (h) => SO.satirlar.reduce((t, x) => t + (+soIst(x, h).yeni_yorum || 0), 0);
+  function soGez(d) {
+    const degis = () => {
+      if (d.hesap) { SO.hesap = d.hesap; SO.bolum = 'gonderi'; SO.secili = null; }
+      else if (d.hesapcik) { SO.hesap = null; SO.secili = null; }
+      else if (d.bolum) { SO.bolum = d.bolum; SO.secili = null; }
+      else if (d.gonderi) { SO.secili = d.gonderi; SO.ay = d.gonderi.slice(0, 7); SO.duzenle = null; SO.durum = ''; }
+      soCiz();
+    };
+    // Tek hareket: hesap kutusundaki logo profil başlığına büyüyerek geçer (View Transitions; desteklemeyen tarayıcıda düz geçiş)
+    if ((d.hesap || d.hesapcik) && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(degis);
+    else degis();
+    if (d.hesap || d.hesapcik || !soGenis()) window.scrollTo(0, 0);
+  }
+  const soTarihKisa = (g) => +g.slice(8) + ' ' + SO_AY[+g.slice(5, 7) - 1].slice(0, 3);
+  function soHesaplar() {
+    const aktif = SO.satirlar.filter((x) => x.durum !== 'atlandi'), b = soBugun();
+    const sira = aktif.filter((x) => x.durum === 'bekliyor' && x.tarih >= b).sort((x, y) => (x.tarih + x.saat).localeCompare(y.tarih + y.saat));
+    const pay = aktif.filter((x) => x.durum === 'paylasildi').length;
+    return '<div class="kart so-hesap-ust"><h2>Hangi hesaba bakalım?</h2><p>Paylaşımlar her iki hesaba da aynı anda gider.</p></div><div class="so-hesaplar">' +
+      SO_HESAP.map((h) => {
+        const yeni = soYeniYorum(h.id);
+        return '<button class="so-hesap" data-hesap="' + h.id + '" aria-label="' + esc(h.platform + ' ' + h.kul + ' hesabını aç') + '">' +
+          (yeni ? '<span class="so-rozet">' + yeni + ' yeni yorum</span>' : '') +
+          '<span class="so-av ' + h.id + '"><img src="' + LOGO + '" alt="" style="view-transition-name:so-av-' + h.id + '"></span>' +
+          '<span class="so-h-ad">' + esc(h.ad) + '</span><span class="so-h-kul">' + esc(h.kul) + '</span><span class="so-h-pl">' + h.platform + '</span>' +
+          '<span class="so-h-say"><b>' + pay + '</b> paylaşıldı</span><span class="so-h-say"><b>' + sira.length + '</b> sırada</span>' +
+          '<span class="so-h-sonra">' + sira.slice(0, 3).map((x) => { const k = soKapak(x); return k ? '<img src="' + esc(k) + '" alt="" loading="lazy">' : '<i>▶</i>'; }).join('') + '</span>' +
+          '</button>';
+      }).join('') + '</div>';
+  }
+  function soIzgaraKutu(s, h) {
+    const k = soKapak(s), ist = soIst(s, h), b = soBugun(), gecti = s.durum === 'paylasildi';
+    const sayi = [['begeni', 'beğeni'], ['yorum', 'yorum'], ['gonderim', 'gönderim'], ['kaydetme', 'kayıt'], ['goruntulenme', 'izlenme']].filter(([a]) => ist[a] != null);
+    return '<button class="so-g' + (gecti ? ' gecti' : '') + (s.durum === 'hata' ? ' hata' : '') + (SO.secili === s.tarih ? ' secili' : '') + '" data-gonderi="' + s.tarih + '" aria-label="' + esc(soTarihKisa(s.tarih) + ', ' + SO_TUR[s.tur] + ', ' + SO_DURUM[s.durum]) + '">' +
+      (k ? '<img src="' + esc(k) + '" alt="" loading="lazy">' : '<i class="so-g-v">▶</i>') +
+      (s.tur === 'reels' ? '<span class="so-g-tur">Reels</span>' : s.tur === 'kaydirmali' ? '<span class="so-g-tur">' + s.dosyalar.length + ' sayfa</span>' : '') +
+      (+ist.yeni_yorum ? '<span class="so-rozet">' + ist.yeni_yorum + ' yeni yorum</span>' : '') +
+      (gecti ? '<span class="so-g-ist">' + (sayi.length ? sayi.map(([a, ad]) => '<span><b>' + esc(ist[a]) + '</b> ' + ad + '</span>').join('') : '<span>İstatistik bekleniyor</span>') + '</span>'
+        : '<span class="so-g-tarih">' + (s.durum === 'hata' ? 'Paylaşılamadı' : s.tarih === b ? 'Bugün ' + String(s.saat).slice(0, 5) : soTarihKisa(s.tarih) + ' ' + String(s.saat).slice(0, 5)) + '</span>') +
+      '</button>';
+  }
+  function soGonderiler(h) {
+    const b = soBugun(), aktif = SO.satirlar.filter((x) => x.durum !== 'atlandi');
+    const sira = aktif.filter((x) => x.durum !== 'paylasildi' && x.tarih >= b).sort((x, y) => (x.tarih + x.saat).localeCompare(y.tarih + y.saat)).slice(0, 15);
+    const gecen = aktif.filter((x) => x.durum === 'paylasildi' || x.tarih < b).sort((x, y) => (y.tarih + y.saat).localeCompare(x.tarih + x.saat));
+    return '<h3 class="so-baslik">Sıradaki paylaşımlar</h3><div class="so-izgara">' + (sira.length ? sira.map((s) => soIzgaraKutu(s, h)).join('') : '<p class="so-bos">Sırada paylaşım yok. Yukarıdan ekleyebilirsin.</p>') + '</div>' +
+      '<h3 class="so-baslik">Paylaşılanlar</h3><div class="so-izgara">' + (gecen.length ? gecen.map((s) => soIzgaraKutu(s, h)).join('') : '<p class="so-bos">Henüz paylaşılan gönderi yok. Meta bağlandığında ilk paylaşım burada görünür.</p>') + '</div>';
+  }
   function soCiz() {
     if (!SO.el || !S.ekip) return;
-    const yon = S.ekip.rol === 'yonetici', b = soBugun(), genis = soGenis();
-    const dolu = new Set(SO.satirlar.filter((x) => x.tarih >= b && x.tarih < soGunEkle(b, 30) && x.durum === 'bekliyor' && x.tur !== 'reels').map((x) => x.tarih)).size;
-    let h = '<div class="kart"><div class="po-ust"><h2 style="margin:0">Sosyal medya takvimi</h2>' +
-      (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
-        '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label></div>' : '') + '</div>' +
-      '<p style="margin:0;color:var(--soluk)">Her gün 20:00\'de Instagram ve Facebook\'ta kendiliğinden paylaşılır. Önümüzdeki 30 günün <b style="color:' + (dolu < 7 ? 'var(--kirmizi)' : 'var(--yazi)') + '">' + dolu + '</b> günü dolu.</p>' +
-      (SO.durum ? '<p role="status" style="margin:6px 0 0;font-weight:700">' + esc(SO.durum) + '</p>' : '') + '</div>';
-    if (genis) h += '<div class="so-duzen"><div class="kart">' + soTakvim() + '</div><div class="kart so-sag">' + soAyrinti() + '</div></div>';
-    else if (SO.secili) h += '<button class="btn so-geri" data-geri="1">← Takvim</button><div class="kart">' + soAyrinti() + '</div>';
-    else h += '<div class="kart">' + soTakvim() + '</div>';
     const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
-    SO.el.innerHTML = h;
-    SO.el.firstElementChild.after(SO.tk);   // yapılacaklar kendi başına çizilir (video yeniden başlamasın)
-    soTakipCiz();
+    if (!SO.hesap) { SO.el.innerHTML = soHesaplar(); return; }
+    const yon = S.ekip.rol === 'yonetici', b = soBugun(), genis = soGenis(), h = SO_HESAP.find((x) => x.id === SO.hesap) || SO_HESAP[0], bolum = SO.bolum || 'gonderi';
+    const aktif = SO.satirlar.filter((x) => x.durum !== 'atlandi');
+    const dolu = new Set(aktif.filter((x) => x.tarih >= b && x.tarih < soGunEkle(b, 30) && x.durum === 'bekliyor' && x.tur !== 'reels').map((x) => x.tarih)).size;
+    const yeni = soYeniYorum(h.id), acik = soTakipAcik();
+    let ht = '<div class="kart so-profil">' +
+      '<button class="so-cik" data-hesapcik="1" aria-label="Hesaplara dön">‹ Hesaplar</button>' +
+      '<div class="so-p-bas"><span class="so-av buyuk ' + h.id + '"><img src="' + LOGO + '" alt="" style="view-transition-name:so-av-' + h.id + '"></span>' +
+      '<div><h2>' + esc(h.ad) + '</h2><p>' + esc(h.kul) + ' · ' + h.platform + '</p></div></div>' +
+      '<div class="so-p-say"><span><b>' + aktif.filter((x) => x.durum === 'paylasildi').length + '</b>paylaşıldı</span><span><b>' + aktif.filter((x) => x.durum === 'bekliyor' && x.tarih >= b).length + '</b>sırada</span>' +
+      '<span' + (dolu < 7 ? ' class="az"' : '') + '><b>' + dolu + '/30</b>gün dolu</span>' + (yeni ? '<span class="yeni"><b>' + yeni + '</b>yeni yorum</span>' : '') + '</div>' +
+      (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
+        '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label></div>' : '') +
+      (SO.durum ? '<p role="status" class="so-durum">' + esc(SO.durum) + '</p>' : '') +
+      '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
+        '<button role="tab" aria-selected="' + (bolum === k) + '" data-bolum="' + k + '">' + ad + '</button>').join('') + '</div></div>';
+    const ayrinti = (geri) => '<button class="btn so-geri" data-geri="1">← ' + geri + '</button><div class="kart">' + soAyrinti() + '</div>';
+    if (bolum === 'gonderi') {
+      if (genis) ht += '<div class="so-duzen"><div class="kart">' + soGonderiler(h.id) + '</div><div class="kart so-sag">' + soAyrinti() + '</div></div>';
+      else ht += SO.secili ? ayrinti('Gönderiler') : '<div class="kart">' + soGonderiler(h.id) + '</div>';
+    } else if (bolum === 'takvim') {
+      if (genis) ht += '<div class="so-duzen"><div class="kart">' + soTakvim() + '</div><div class="kart so-sag">' + soAyrinti() + '</div></div>';
+      else ht += SO.secili ? ayrinti('Takvim') : '<div class="kart">' + soTakvim() + '</div>';
+    }
+    SO.el.innerHTML = ht;
+    if (bolum === 'gorev') { SO.el.appendChild(SO.tk); soTakipCiz(); }   // yapılacaklar kendi başına çizilir
     if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
   }
 
