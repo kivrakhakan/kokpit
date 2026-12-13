@@ -1333,6 +1333,7 @@
 
   /* ---------------- Ofis (yapay zekâ ekibi, 2026-12-13) ----------------
      Görev: ofis_gorev tablosu; PC'deki F:\SoforBey-Ofis\sunucu.js alır ve çalıştırır. Ekip/canlılık: ofis_durum (tek satır). */
+  const OF_GOREV_VEREN = ['cihangiryurtkanis@gmail.com'];   // yönetici olmayan ama ofise görev verebilen (Cio, 2026-12-13); bulutta ofis.sql og_ekle ile aynı
   const OF = { el: null, gorevler: [], d: null, g: 0, acik: {}, durum: '' };
   const OF_DURUM = { bosta: ['Boşta', 'r-gri'], calisiyor: ['Çalışıyor', 'r-uyari'], hata: ['Hata', 'r-acil'], bekliyor: ['Sırada', 'r-gri'], bitti: ['Bitti', 'r-ok'], iptal: ['İptal', 'r-gri'] };
   async function ofYukle() {
@@ -1364,7 +1365,7 @@
   function ofKur() {
     if (OF.el) return;
     OF.el = document.createElement('div');
-    const yon = S.ekip && S.ekip.rol === 'yonetici';
+    const yon = S.ekip && (S.ekip.rol === 'yonetici' || OF_GOREV_VEREN.includes(((S.kul && S.kul.email) || '').toLowerCase()));
     OF.el.innerHTML = '<div class="kart"><h3 style="margin:0 0 4px">Ofis</h3><div id="ofPc" class="kucuk"></div></div>' +
       '<div class="of3b" id="of3b"><div class="kucuk of3b-yuk">Ofis hazırlanıyor…</div></div>' +
       (yon ? '<div class="kart"><textarea id="ofMetin" rows="3" maxlength="2000" placeholder="Ekibe bir görev ver… örn. &quot;Bu hafta için 3 post metni yaz&quot;"></textarea>' +
@@ -1405,7 +1406,7 @@
     if (OF.o3) OF.o3.guncelle(v3);
     else if (v3.calisanlar.length && !OF.o3yuk && window.WebGLRenderingContext) {
       OF.o3yuk = true;
-      import('./ofis3b.js?v=11').then((m) => {
+      import('./ofis3b.js?v=12').then((m) => {
         const kap = OF.el.querySelector('#of3b'); kap.innerHTML = '';
         OF.o3 = m.kur(kap, v3, (id) => {
           const s = OF.el.querySelector('#ofKime');
