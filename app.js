@@ -1417,12 +1417,18 @@
       OF.o3yuk = true;
       import('./ofis3b.js?v=15').then((m) => {
         const kap = OF.el.querySelector('#of3b'); kap.innerHTML = '';
+        // Tam ekran: CSS ile (iPhone'da Fullscreen API yok); kişi seçilince görev kutusuna dönmek için kapanır
+        const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'of3b-tb';
+        const tam = (ac) => { kap.classList.toggle('of3b-tam', ac); document.body.style.overflow = ac ? 'hidden' : ''; tb.textContent = ac ? '✕ Kapat' : '⛶ Tam ekran'; };
+        tb.onclick = () => tam(!kap.classList.contains('of3b-tam'));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && kap.classList.contains('of3b-tam')) tam(false); });
         OF.o3 = m.kur(kap, v3, (id) => {
           const s = OF.el.querySelector('#ofKime');
-          if (s && id !== 'genel-mudur') { s.value = id; OF.el.querySelector('#ofMetin').focus(); }
+          if (s && id !== 'genel-mudur') { tam(false); s.value = id; OF.el.querySelector('#ofMetin').focus(); }
           else bildir(ofAd(id));
         });
-      }).catch(() => { OF.el.querySelector('#of3b').remove(); });   // 3B açılmazsa liste yeter
+        tam(false); kap.appendChild(tb);
+      }).catch((e) => { console.warn('3B ofis açılmadı', e); OF.el.querySelector('#of3b').remove(); });   // 3B açılmazsa liste yeter
     }
     const sec = OF.el.querySelector('#ofKime');
     if (sec && sec.options.length !== (d.calisanlar || []).length) {
