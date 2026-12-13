@@ -1316,6 +1316,7 @@
   // Özel gün postu adında bu sözcük geçiyorsa o güne konur. shortcut: dini/oynak günler yalnız 2027 için yazıldı (Diyanet 2027 takvimi); her yıl yenisini ekle.
   const SO_OZEL = [
     ['yilbasi', '12-31'], ['18mart', '03-18'], ['23nisan', '04-23'], ['19mayis', '05-19'], ['15temmuz', '07-15'], ['30agustos', '08-30'], ['29ekim', '10-29'],
+    ['sevgililer', '02-14'], ['8mart', '03-08'], ['ogretmenler', '11-24'],   // '8mart' '18mart'tan sonra: find ilk eşleşeni alır
     ['ramazan', '2027-03-09'], ['kurban', '2027-05-16'], ['kandil', '2027-01-04'], ['anneler', '2027-05-09'], ['babalar', '2027-06-20']
   ];
   function soOzelGun(ad, yarin) {
