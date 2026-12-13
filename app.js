@@ -1459,14 +1459,14 @@
     if (SO.el) return;
     SO.el = document.createElement('div');
     SO.tk = document.createElement('div');
-    SO.tk.className = 'kart';
     if (!SO.ay) SO.ay = soBugun().slice(0, 7);
     if (DEMO && !SO.satirlar.length) SO.satirlar = soDemo();
     SO.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (soYaziyor()) document.activeElement.blur();   // düğmeye basınca yazma biter, yoksa yeniden çizim bekler
       const s = SO.satirlar.find((x) => x.id === b.dataset.id);
-      if (b.dataset.st) { const i = SO_TAKIP[+b.dataset.st]; tikle({ no: soTakipNo(i), ad: i[2] }, b); }
+      if (b.dataset.kare) bildir(b.dataset.kare);
+      else if (b.dataset.st) { const i = SO_TAKIP[+b.dataset.st]; tikle({ no: soTakipNo(i), ad: i[2] }, b); }
       else if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
       else if (b.dataset.gun) { SO.secili = b.dataset.gun; SO.duzenle = null; SO.durum = ''; soCiz(); if (!soGenis()) window.scrollTo(0, 0); }
       else if (b.dataset.geri) { SO.secili = null; soCiz(); }
@@ -1566,7 +1566,33 @@
           '<div class="ad">' + esc(i[2]) + (t ? '<small>✓ ' + esc(t.kim) + ' · ' + trSaat(Date.parse(t.zaman)) + '</small>' : '') + '</div></div>';
       });
     });
-    SO.tk.innerHTML = h;
+    SO.tk.innerHTML = '<div class="kart">' + h + '</div><div class="kart">' + soOzet30() + '</div>';
+  }
+  // Son 30 gün: yeşil yapıldı, kırmızı yapılmadı, gri takip başlamadan önce, kesikli bugün (henüz). Kareye dokununca kim/ne zaman.
+  function soOzet30() {
+    const b = soBugun(), gunler = [...Array(30)].map((_, i) => soGunEkle(b, i - 29));
+    const tarihYaz = (g) => g.slice(8) + '.' + g.slice(5, 7);
+    const ilkTik = Object.keys(S.tikler).filter((k) => k.startsWith('sm:')).map((k) => k.split(':')[2]).filter((g) => g.length === 10).sort()[0] || b;
+    const ilkPost = SO.satirlar.filter((x) => x.durum === 'paylasildi' || x.durum === 'hata').map((x) => x.tarih).sort()[0] || b;
+    const kimNe = (t) => t && (t.kim + ' · ' + trSaat(Date.parse(t.zaman)));
+    const kare = (cls, yazi) => '<button class="so-kare ' + cls + '" data-kare="' + esc(yazi) + '" aria-label="' + esc(yazi) + '"></button>';
+    const satir = (ad, donemler, ilk, bak, hafta) => {
+      let y = 0, t = 0, k = '';
+      donemler.forEach((g, i) => {
+        const son = i === donemler.length - 1, bitis = hafta ? soGunEkle(g, 6) : g, ad2 = hafta ? tarihYaz(g) + ' haftası' : tarihYaz(g), r = bak(g);
+        if (r) { y++; t++; k += kare('on', ad2 + ': ' + r); }
+        else if (bitis < ilk) k += kare('', ad2 + ': takip başlamamıştı');
+        else if (son) k += kare('bekle', ad2 + ': henüz yapılmadı');
+        else { t++; k += kare('yok', ad2 + ': yapılmadı'); }
+      });
+      return '<div class="so-oz"><div class="so-oz-ad">' + esc(ad) + '<small>' + (t ? y + '/' + t + ' · %' + Math.round(y * 100 / t) : '—') + '</small></div><div class="so-kareler' + (hafta ? ' hafta' : '') + '">' + k + '</div></div>';
+    };
+    let h = '<h2>Son 30 gün</h2><p class="so-lejant"><i class="so-kare on"></i>yapıldı <i class="so-kare yok"></i>yapılmadı <i class="so-kare bekle"></i>bugün</p>';
+    SO_TAKIP.filter((i) => i[1] === 'gun').forEach((i) => { h += satir(i[2], gunler, ilkTik, (g) => kimNe(S.tikler['sm:' + i[0] + ':' + g])); });
+    h += satir('Post paylaşıldı', gunler, ilkPost, (g) => (SO.satirlar.some((x) => x.tarih === g && x.durum === 'paylasildi') ? 'paylaşıldı' : null));
+    const pzt = soGunEkle(b, -((new Date(b + 'T12:00:00Z').getUTCDay() + 6) % 7)), haftalar = [4, 3, 2, 1, 0].map((n) => soGunEkle(pzt, -7 * n));
+    SO_TAKIP.filter((i) => i[1] === 'hafta').forEach((i) => { h += satir(i[2], haftalar, ilkTik, (g) => kimNe(S.tikler['sm:' + i[0] + ':' + g]), true); });
+    return h;
   }
   function soCiz() {
     if (!SO.el || !S.ekip) return;
