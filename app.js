@@ -598,7 +598,7 @@
       ['talep', 'op', 'Operasyon', sosList.length ? '!' : aktif.length],
       ['destek', 'destek', 'Destek', destek.length],
       ['sofor', 'sofor', 'Şoförler', ehl.length + bakilmamis],
-      ['sosyal', 'sosyal', 'Sosyal', SO.satirlar.some((x) => x.durum === 'hata' && x.tarih >= soGunEkle(soBugun(), -7)) ? '!' : 0],
+      ['sosyal', 'sosyal', 'Sosyal', SO.satirlar.some((x) => x.durum === 'hata' && x.tarih >= soGunEkle(soBugun(), -7)) ? '!' : soTakipAcik()],
       ['karne', 'karne', 'Rapor', kOkunmadi ? '!' : 0]
     ];
     goster += '<nav class="altmenu">' + sekmeler.map((s) => '<button data-sekme="' + s[0] + '" class="' + (s[0] === B ? 'on' : '') + '"><span class="am-ik">' + ikon(s[1]) +
@@ -612,6 +612,7 @@
     if ($('kayitYer') || $('destekBildirimYer')) kayitKur();
     if ($('kayitYer')) { if (KY.bk) KY.el.appendChild(KY.bk); $('kayitYer').appendChild(KY.el); }
     if ($('destekBildirimYer') && KY.bk) $('destekBildirimYer').appendChild(KY.bk);
+    soTakipCiz();   // tik değişince (kendi ya da ekipten) liste güncellensin
     if ($('sosyalYer')) { soKur(); $('sosyalYer').appendChild(SO.el); if (SO.bekleyen) { SO.bekleyen = false; soCiz(); } }
     if (odak && odak !== document.activeElement && ((KY.el && KY.el.contains(odak)) || (KY.bk && KY.bk.contains(odak)))) {
       try { odak.focus(); if (odakSec != null) odak.setSelectionRange(odakSec, odakSec); } catch (e) { /* önemsiz */ }
@@ -1385,8 +1386,11 @@
     if (mj) { try { M = JSON.parse(await mj.text()); } catch (e) { SO.durum = 'metinler.json okunamadı: ' + e.message; return soCiz(); } }
     const atla = new Set(M._atla || []), sabit = M._tarih || {}, metin = (ad) => (typeof M[ad] === 'string' ? M[ad] : '');
     const yolu = (f) => 'postlar/' + soSlug(f.name) + (/\.(mp4|mov)$/i.test(f.name) ? '.' + f.name.split('.').pop().toLowerCase() : '.jpg');
-    const hepsi = dosyalar.filter((f) => !f.name.startsWith('.') && (f.webkitRelativePath || '').split('/').length <= 2 && /\.(png|jpe?g|webp|mp4|mov)$/i.test(f.name) && !atla.has(taban(f.name)))
+    let hepsi = dosyalar.filter((f) => !f.name.startsWith('.') && (f.webkitRelativePath || '').split('/').length <= 2 && /\.(png|jpe?g|webp|mp4|mov)$/i.test(f.name) && !atla.has(taban(f.name)))
       .map((f) => ({ f, ad: taban(f.name), vid: /\.(mp4|mov)$/i.test(f.name), yol: yolu(f) }));
+    // "<ad>-kapak.png" aynı adlı videonun Reels kapağıdır, ayrı post olmaz
+    const kapaklar = new Map();
+    hepsi = hepsi.filter((x) => { const m = x.ad.match(/^(.*)-kapak$/); if (m && !x.vid && hepsi.some((v) => v.vid && v.ad === m[1])) { kapaklar.set(m[1], x); return false; } return true; });
     // Metni boş eski postlar
     let doldu = 0;
     for (const s of SO.satirlar.filter((x) => !x.metin && ['bekliyor', 'atlandi', 'hata'].includes(x.durum))) {
@@ -1437,6 +1441,11 @@
         yollar.push(x.yol);
       }
       if (yollar.length !== g.parca.length) { soCiz(); continue; }
+      const kp = g.tur === 'reels' && kapaklar.get(g.ad);
+      if (kp) {   // kapak yüklenemezse Reels kapaksız gider
+        if (DEMO) { SO_BLOB[kp.yol] = URL.createObjectURL(kp.f); yollar.push(kp.yol); }
+        else { try { const y = await S.db.storage.from('sosyal').upload(kp.yol, await soJpeg(kp.f), { contentType: 'image/jpeg' }); if (!y.error || /exists|duplicate/i.test(y.error.message)) yollar.push(kp.yol); } catch (e) { /* kapaksız devam */ } }
+      }
       const satir = { tarih: g.tarih, saat: g.tur === 'reels' ? '12:30' : '20:00', tur: g.tur, dosyalar: yollar, metin: metin(g.ad).slice(0, 2200) };
       if (DEMO) SO.satirlar.push({ ...satir, id: 'y' + Math.random(), durum: 'bekliyor' });
       else { const k = await S.db.from('sosyal_kuyruk').insert(satir); if (k.error) { SO.durum = g.ad + ' takvime eklenemedi: ' + k.error.message; soCiz(); continue; } }
@@ -1449,13 +1458,16 @@
   function soKur() {
     if (SO.el) return;
     SO.el = document.createElement('div');
+    SO.tk = document.createElement('div');
+    SO.tk.className = 'kart';
     if (!SO.ay) SO.ay = soBugun().slice(0, 7);
     if (DEMO && !SO.satirlar.length) SO.satirlar = soDemo();
     SO.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (soYaziyor()) document.activeElement.blur();   // düğmeye basınca yazma biter, yoksa yeniden çizim bekler
       const s = SO.satirlar.find((x) => x.id === b.dataset.id);
-      if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
+      if (b.dataset.st) { const i = SO_TAKIP[+b.dataset.st]; tikle({ no: soTakipNo(i), ad: i[2] }, b); }
+      else if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
       else if (b.dataset.gun) { SO.secili = b.dataset.gun; SO.duzenle = null; SO.durum = ''; soCiz(); if (!soGenis()) window.scrollTo(0, 0); }
       else if (b.dataset.geri) { SO.secili = null; soCiz(); }
       else if (b.dataset.duzenle && s) { SO.duzenle = s.id; soCiz(); const t = SO.el.querySelector('textarea'); if (t) t.focus(); }
@@ -1522,6 +1534,35 @@
         '</div>';
     }).join('');
   }
+  // Sosyal medya yapılacaklar (2026-12-13): tik basvuru_takip'te ortak, anahtar sm:<iş>:<dönem> → yeni gün/hafta/ay gelince iş yeniden açılır
+  const SO_TAKIP = [
+    ['g1', 'gun', 'DM ve yorumlar cevaplandı'], ['g2', 'gun', 'Gelen talepler operasyona iletildi'], ['g3', 'gun', 'Story atıldı'],
+    ['h1', 'hafta', 'Reklam bütçesi ve harcaması kontrol edildi'], ['h2', 'hafta', 'Google yorumlarına cevap verildi'],
+    ['a1', 'ay', 'Takipçi, mesaj ve rezervasyon sayıları not edildi'], ['a2', 'ay', 'Google İşletme bilgileri güncel (saat, fotoğraf)'],
+    ['d1', 'devir', 'Şifreler ve iki adımlı doğrulama telefonu devralındı'], ['d2', 'devir', 'Reklam hesabı ve bağlı kart kontrol edildi'], ['d3', 'devir', 'Bekleyen mesajlar ve elde kalan foto/videolar alındı']
+  ];
+  const SO_DONEM = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay', devir: 'Bir kerelik: devir' };
+  function soTakipNo(i) {
+    const b = soBugun(), p = i[1];
+    return 'sm:' + i[0] + ':' + (p === 'gun' ? b : p === 'hafta' ? soGunEkle(b, -((new Date(b + 'T12:00:00Z').getUTCDay() + 6) % 7)) : p === 'ay' ? b.slice(0, 7) : 'devir');
+  }
+  const soTakipAcik = () => SO_TAKIP.filter((i) => !S.tikler[soTakipNo(i)]).length;
+  function soTakipCiz() {
+    if (!SO.tk) return;
+    const devirBitti = SO_TAKIP.every((i) => i[1] !== 'devir' || S.tikler[soTakipNo(i)]), acik = soTakipAcik();
+    let h = '<h2>Yapılacaklar <small style="color:' + (acik ? 'var(--kirmizi)' : 'var(--soluk)') + '">' + (acik ? acik + ' açık' : 'hepsi tamam') + '</small></h2>';
+    Object.keys(SO_DONEM).forEach((p) => {
+      if (p === 'devir' && devirBitti) return;   // devir bitince liste kısalır
+      h += '<div class="basv-gun">' + SO_DONEM[p] + '</div>';
+      SO_TAKIP.forEach((i, n) => {
+        if (i[1] !== p) return;
+        const t = S.tikler[soTakipNo(i)];
+        h += '<div class="satir' + (t ? ' basv-tamam' : '') + '"><button class="tik' + (t ? ' on' : '') + '" data-st="' + n + '" aria-label="' + esc(i[2]) + '">' + (t ? '✓' : '') + '</button>' +
+          '<div class="ad">' + esc(i[2]) + (t ? '<small>✓ ' + esc(t.kim) + ' · ' + trSaat(Date.parse(t.zaman)) + '</small>' : '') + '</div></div>';
+      });
+    });
+    SO.tk.innerHTML = h;
+  }
   function soCiz() {
     if (!SO.el || !S.ekip) return;
     const yon = S.ekip.rol === 'yonetici', b = soBugun(), genis = soGenis();
@@ -1536,6 +1577,8 @@
     else h += '<div class="kart">' + soTakvim() + '</div>';
     const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
     SO.el.innerHTML = h;
+    SO.el.firstElementChild.after(SO.tk);   // yapılacaklar kendi başına çizilir (video yeniden başlamasın)
+    soTakipCiz();
     if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
   }
 
