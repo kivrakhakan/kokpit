@@ -199,6 +199,7 @@
     // v3 tanıtım turu açıkken menü yeniden çizilirse tur yerini kaybeder; tur bitince bir kez çizilir
     if (S.turAcik) { S.turBekleyen = true; return; }
     if (soYaziyor()) { SO.bekleyen = true; return; }   // metin yazılırken yeniden çizim telefonda klavyeyi kapatıyordu; yazı bitince çizilir
+    if (ofYaziyor()) { OF.bekleyen = true; return; }   // Ofis görev kutusu için de aynısı
     sesKontrol();
     const d = S.durum || {};
     const now = Date.now();
@@ -1360,6 +1361,7 @@
     OF.gorevler = [{ id: 2, metin: 'Yılbaşı gecesi için Reels senaryosu hazırla', durum: 'calisiyor', calisan: 'video', eklenme: new Date(n - 120000).toISOString() },
       { id: 1, metin: 'Bu haftanın 3 post metnini yaz', durum: 'bitti', calisan: 'icerik', token: 41200, sure: 74, rapor: '1) 3 post metni yazdım.\n2) F:\\SoforBey-Ofis\\calisanlar\\icerik\\icerik-2026-12-13-hafta.md\n3) Onay bekleyen yok.', eklenme: new Date(n - 3600000).toISOString() }];
   }
+  const ofYaziyor = () => !!(OF.el && document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName) && OF.el.contains(document.activeElement));
   const ofAd = (id) => { const c = OF.d && (OF.d.calisanlar || []).find((x) => x.id === id); return c ? c.ad : (id || ''); };
   const ofHarf = (ad) => ad.split(/\s+/).map((k) => k[0]).join('').slice(0, 2).toLocaleUpperCase('tr');
   function ofKur() {
@@ -1372,6 +1374,7 @@
         '<div style="display:flex;gap:8px;margin-top:8px"><select id="ofKime" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);font:inherit"></select>' +
         '<button class="btn" id="ofVer" style="flex:none;width:auto;padding:0 18px">Görevi ver</button></div><div id="ofMesaj" class="kucuk" style="margin-top:6px"></div></div>' : '') +
       '<div id="ofEkip"></div><div class="kart"><h3 style="margin:0 0 6px">Görevler</h3><div id="ofListe"></div></div>';
+    OF.el.addEventListener('focusout', () => setTimeout(() => { if (OF.bekleyen && !ofYaziyor()) { OF.bekleyen = false; ciz(); } }, 0));
     OF.el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-ofac],[data-ofiptal],#ofVer'); if (!b) return;
       if (b.dataset.ofac) { OF.acik[b.dataset.ofac] = !OF.acik[b.dataset.ofac]; ofCiz(); }
@@ -1412,7 +1415,7 @@
     if (OF.o3) OF.o3.guncelle(v3);
     else if (v3.calisanlar.length && !OF.o3yuk && window.WebGLRenderingContext) {
       OF.o3yuk = true;
-      import('./ofis3b.js?v=14').then((m) => {
+      import('./ofis3b.js?v=15').then((m) => {
         const kap = OF.el.querySelector('#of3b'); kap.innerHTML = '';
         OF.o3 = m.kur(kap, v3, (id) => {
           const s = OF.el.querySelector('#ofKime');
