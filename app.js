@@ -1350,11 +1350,12 @@
   function ofDemo() {
     const n = Date.now();
     OF.g = n - 5000;
-    OF.d = { odalar: [{ id: 'yonetim', ad: 'Yönetim' }, { id: 'produksiyon', ad: 'Prodüksiyon Stüdyosu' }, { id: 'sosyal', ad: 'Sosyal Medya' }],
-      calisanlar: [{ id: 'genel-mudur', ad: 'Genel Müdür', oda: 'yonetim', gorev: 'İşi okur, doğru çalışana verir', durum: 'bosta' },
-        { id: 'video', ad: 'Video Editör', oda: 'produksiyon', gorev: 'Reklam videosu kurgu planı', durum: 'calisiyor' },
-        { id: 'kalite', ad: 'Kalite Kontrol', oda: 'produksiyon', gorev: 'Görsel ve video denetimi', durum: 'bosta' },
-        { id: 'icerik', ad: 'İçerikçi', oda: 'sosyal', gorev: 'Post metni, Reels kancası', durum: 'bosta' }] };
+    const c = (id, ad, oda, gorev, durum) => ({ id, ad, oda, gorev, durum: durum || 'bosta' });
+    OF.d = { odalar: [{ id: 'yonetim', ad: 'Yönetim' }, { id: 'operasyon', ad: 'Operasyon' }, { id: 'produksiyon', ad: 'Prodüksiyon Stüdyosu' }, { id: 'sosyal', ad: 'Sosyal Medya' }, { id: 'olcum', ad: 'Ölçüm' }],
+      calisanlar: [c('genel-mudur', 'Genel Müdür', 'yonetim', 'İşi okur, doğru çalışana verir'), c('eklenti', 'Eklenti Geliştirici', 'operasyon', 'Alarm eklentisini inceler'),
+        c('kokpit', 'Kokpit Sorumlusu', 'operasyon', 'Kokpit ve Android'), c('gorsel', 'Görsel Tarifçi', 'produksiyon', 'Higgsfield tarifleri'),
+        c('video', 'Video Editör', 'produksiyon', 'Reklam videosu kurgu planı', 'calisiyor'), c('kalite', 'Kalite Kontrol', 'produksiyon', 'Görsel ve video denetimi'),
+        c('icerik', 'İçerikçi', 'sosyal', 'Post metni, Reels kancası'), c('analist', 'Reklam Analisti', 'olcum', 'Sonuçları okur, özet çıkarır')] };
     OF.gorevler = [{ id: 2, metin: 'Yılbaşı gecesi için Reels senaryosu hazırla', durum: 'calisiyor', calisan: 'video', eklenme: new Date(n - 120000).toISOString() },
       { id: 1, metin: 'Bu haftanın 3 post metnini yaz', durum: 'bitti', calisan: 'icerik', token: 41200, sure: 74, rapor: '1) 3 post metni yazdım.\n2) F:\\SoforBey-Ofis\\calisanlar\\icerik\\icerik-2026-12-13-hafta.md\n3) Onay bekleyen yok.', eklenme: new Date(n - 3600000).toISOString() }];
   }
@@ -1365,6 +1366,7 @@
     OF.el = document.createElement('div');
     const yon = S.ekip && S.ekip.rol === 'yonetici';
     OF.el.innerHTML = '<div class="kart"><h3 style="margin:0 0 4px">Ofis</h3><div id="ofPc" class="kucuk"></div></div>' +
+      '<div class="of3b" id="of3b"><div class="kucuk of3b-yuk">Ofis hazırlanıyor…</div></div>' +
       (yon ? '<div class="kart"><textarea id="ofMetin" rows="3" maxlength="2000" placeholder="Ekibe bir görev ver… örn. &quot;Bu hafta için 3 post metni yaz&quot;"></textarea>' +
         '<div style="display:flex;gap:8px;margin-top:8px"><select id="ofKime" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);font:inherit"></select>' +
         '<button class="btn" id="ofVer" style="flex:none;width:auto;padding:0 18px">Görevi ver</button></div><div id="ofMesaj" class="kucuk" style="margin-top:6px"></div></div>' : '') +
@@ -1398,6 +1400,20 @@
     const d = OF.d || { odalar: [], calisanlar: [] }, canli = Date.now() - OF.g < 90000;
     OF.el.querySelector('#ofPc').innerHTML = OF.durum ? esc(OF.durum) : '<span class="rozet ' + (canli ? 'r-ok' : 'r-gri') + '">' + (canli ? 'Bilgisayar açık' : 'Bilgisayar kapalı') + '</span> ' +
       (canli ? 'Görevler hemen yapılır.' : 'Görevler sırada bekler, bilgisayar açılınca yapılır.') + (OF.g ? ' · Son sinyal ' + new Date(OF.g).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '');
+    // 3B görünüm: bilgisayar kapalıysa herkes boşta görünür
+    const v3 = { odalar: d.odalar || [], calisanlar: (d.calisanlar || []).map((c) => Object.assign({}, c, { durum: canli ? c.durum : 'bosta' })) };
+    if (OF.o3) OF.o3.guncelle(v3);
+    else if (v3.calisanlar.length && !OF.o3yuk && window.WebGLRenderingContext) {
+      OF.o3yuk = true;
+      import('./ofis3b.js?v=11').then((m) => {
+        const kap = OF.el.querySelector('#of3b'); kap.innerHTML = '';
+        OF.o3 = m.kur(kap, v3, (id) => {
+          const s = OF.el.querySelector('#ofKime');
+          if (s && id !== 'genel-mudur') { s.value = id; OF.el.querySelector('#ofMetin').focus(); }
+          else bildir(ofAd(id));
+        });
+      }).catch(() => { OF.el.querySelector('#of3b').remove(); });   // 3B açılmazsa liste yeter
+    }
     const sec = OF.el.querySelector('#ofKime');
     if (sec && sec.options.length !== (d.calisanlar || []).length) {
       const v = sec.value;
