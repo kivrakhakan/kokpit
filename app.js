@@ -1345,6 +1345,28 @@
     SO.durum = r.error ? 'Kaydedilemedi: ' + r.error.message : !r.data.length ? 'Kaydedilemedi: bu post artık değiştirilemiyor (paylaşılmış olabilir).' : mesaj;
     await soYukle(); soCiz();
   }
+  // Beğenilmeyen post atlanır, günlük zincirin sonundaki sıradan post o güne gelir (gün boş kalmaz).
+  // Özel gün postları (bayram, kandil, anneler...) kendi günlerinden oynatılmaz. shortcut: özel gün adla anlaşılır (SO_OZEL + b-serisi + 'bayram'); ad kuralı değişirse buraya ekle.
+  const SO_OZEL_AD = new RegExp('postlar/b\\d|bayram|' + SO_OZEL.map((x) => x[0]).join('|'));
+  async function soSondaki(s) {
+    const gunluk = SO.satirlar.filter((x) => x.durum !== 'atlandi' && x.tur !== 'reels');
+    const dolu = new Set(gunluk.map((x) => x.tarih));
+    let son = s.tarih; while (dolu.has(soGunEkle(son, 1))) son = soGunEkle(son, 1);   // aralıksız günlük dizinin son günü
+    const yeni = gunluk.filter((x) => x.id !== s.id && x.durum === 'bekliyor' && x.tarih > s.tarih && x.tarih <= son && !SO_OZEL_AD.test(x.dosyalar[0]))
+      .sort((a, b) => b.tarih.localeCompare(a.tarih))[0];
+    if (!yeni) { SO.durum = 'Yerine koyacak post bulunamadı. "Bu günü atla" ile boş bırakabilirsin.'; return soCiz(); }
+    const ad = (x) => '“' + x.dosyalar[0].replace(/^postlar\//, '').replace(/\.\w+$/, '') + '”', eski = yeni.tarih;
+    if (DEMO) { s.durum = 'atlandi'; yeni.tarih = s.tarih; }
+    else {
+      const a = await S.db.from('sosyal_kuyruk').update({ durum: 'atlandi' }).eq('id', s.id).select('id');
+      if (a.error || !a.data.length) { SO.durum = 'Değiştirilemedi: ' + (a.error ? a.error.message : 'post paylaşılmış olabilir.'); return soYukle(); }
+      const b = await S.db.from('sosyal_kuyruk').update({ tarih: s.tarih }).eq('id', yeni.id).select('id');
+      if (b.error || !b.data.length) { await S.db.from('sosyal_kuyruk').update({ durum: 'bekliyor' }).eq('id', s.id); SO.durum = 'Değiştirilemedi, post yerinde bırakıldı.'; return soYukle(); }
+    }
+    SO.durum = ad(s) + ' atlandı, yerine ' + ad(yeni) + ' geldi (' + eski.split('-').reverse().join('.') + ' gününden).';
+    if (DEMO) return soCiz();
+    await soYukle(); soCiz();
+  }
   // Instagram yalnız JPEG kabul eder, en geniş 1440 px
   async function soJpeg(d) {
     const r = await createImageBitmap(d), o = Math.min(1, 1440 / r.width);
@@ -1444,6 +1466,7 @@
         if (!g || g < soBugun()) { SO.durum = 'Bugün ya da sonrası bir gün seç.'; return soCiz(); }
         SO.secili = g; SO.ay = g.slice(0, 7); soGuncelle(s.id, { tarih: g }, 'Post ' + g.split('-').reverse().join('.') + ' gününe taşındı.');
       }
+      else if (b.dataset.sondaki && s) soSondaki(s);
       else if (b.dataset.yeni && s) soGuncelle(s.id, { durum: b.dataset.yeni }, b.dataset.yeni === 'atlandi' ? 'Bu gün atlandı, post paylaşılmayacak.' : 'Post yeniden sıraya alındı.');
     });
     SO.el.addEventListener('change', (e) => {
@@ -1493,6 +1516,7 @@
         (de && SO.duzenle !== s.id ? '<div class="so-islem">' +
           '<button class="btn" data-duzenle="1" data-id="' + esc(s.id) + '">Metni düzelt</button>' +
           '<div class="so-tasi"><input type="date" min="' + soBugun() + '" value="' + esc(s.tarih) + '" data-tarih="' + esc(s.id) + '" aria-label="Yeni gün"><button class="btn" data-tasi="1" data-id="' + esc(s.id) + '">Güne taşı</button></div>' +
+          (s.durum === 'bekliyor' && s.tur !== 'reels' ? '<button class="btn yesil" data-sondaki="1" data-id="' + esc(s.id) + '">Beğenmedim, yerine sondakini koy</button>' : '') +
           (s.durum === 'bekliyor' ? '<button class="btn kirmizi" data-yeni="atlandi" data-id="' + esc(s.id) + '">Bu günü atla</button>'
             : '<button class="btn yesil" data-yeni="bekliyor" data-id="' + esc(s.id) + '">' + (s.durum === 'hata' ? 'Tekrar dene' : 'Geri al, paylaşılsın') + '</button>') + '</div>' : '') +
         '</div>';
