@@ -1539,7 +1539,12 @@
     ['g1', 'gun', 'DM ve yorumlar cevaplandı'], ['g2', 'gun', 'Gelen talepler operasyona iletildi'], ['g3', 'gun', 'Story atıldı'],
     ['h1', 'hafta', 'Reklam bütçesi ve harcaması kontrol edildi'], ['h2', 'hafta', 'Google yorumlarına cevap verildi'],
     ['a1', 'ay', 'Takipçi, mesaj ve rezervasyon sayıları not edildi'], ['a2', 'ay', 'Google İşletme bilgileri güncel (saat, fotoğraf)'],
-    ['d1', 'devir', 'Şifreler ve iki adımlı doğrulama telefonu devralındı'], ['d2', 'devir', 'Reklam hesabı ve bağlı kart kontrol edildi'], ['d3', 'devir', 'Bekleyen mesajlar ve elde kalan foto/videolar alındı']
+    ['d1', 'devir', 'Instagram şifresi alındı, iki adımlı doğrulama bizim telefona alındı'], ['d2', 'devir', 'Facebook sayfasında tam yönetici olduk, o kendini çıkardı'],
+    ['d3', 'devir', 'Meta Business Suite\'te yönetici olduk'], ['d4', 'devir', 'Reklam hesabı: bağlı kart, açık reklam, kalan bütçe öğrenildi; yönetici olduk'],
+    ['d5', 'devir', 'TikTok, Google İşletme ve diğer hesaplar devralındı'], ['d6', 'devir', 'Hesapların bağlı olduğu e-postalar ve şifreleri alındı'],
+    ['d7', 'devir', 'Cevapsız DM\'ler ve sözü verilmiş işler öğrenildi'], ['d8', 'devir', 'Paylaşılmamış foto/videolar alındı (Drive)'],
+    ['d9', 'devir', 'Ücretli uygulamalar (Canva, CapCut…) ve ödendiği kart öğrenildi'], ['d10', 'devir', 'Hazır cevap kalıpları ve sık sorulan sorular alındı'],
+    ['d11', 'devir', 'Devir bitti: tüm şifreler değiştirildi']
   ];
   const SO_DONEM = { gun: 'Bugün', hafta: 'Bu hafta', ay: 'Bu ay', devir: 'Bir kerelik: devir' };
   function soTakipNo(i) {
