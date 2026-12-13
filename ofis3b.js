@@ -95,7 +95,7 @@ export function kur(kap, veri, secildi) {
     }
     // Arka duvar tabelası
     const tab = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 2), new THREE.MeshStandardMaterial({ map: tabelaDoku(logoImg.complete ? logoImg : null), roughness: 0.7 }));
-    tab.position.set(Math.min(G / 2, 3 * ODA_G / 2 + 2), 1.85, 0.02); kok.add(tab);
+    tab.position.set(Math.min(G / 2, 3 * ODA_G / 2 + 2), 2.3, 0.02); kok.add(tab);
     if (!logoImg.complete) logoImg.onload = () => { tab.material.map = tabelaDoku(logoImg); tab.material.needsUpdate = true; };
 
     // Odalar
@@ -155,19 +155,19 @@ export function kur(kap, veri, secildi) {
     };
     duvar(0, 0, ODA_G, 0); duvar(0, 0, 0, ODA_D); duvar(ODA_G, 0, ODA_G, ODA_D);
     duvar(0, ODA_D, ODA_G * 0.38, ODA_D); duvar(ODA_G * 0.62, ODA_D, ODA_G, ODA_D);
-    oEtiket('o3-oda' + (mudur ? ' o3-mudur' : ''), o.ad, new THREE.Vector3(ox + ODA_G * 0.5, DUVAR_Y + 0.15, oz), null);   // arka cam duvarın üstü: kişi etiketleriyle çakışmasın
+    oEtiket('o3-oda' + (mudur ? ' o3-mudur' : ''), o.ad, new THREE.Vector3(ox + 1.1, DUVAR_Y + 0.15, oz + 0.3), null);   // arka cam duvarın üstü: kişi etiketleriyle çakışmasın
     if (mudur) return makamOdasi(g, renk, calisanlar);
 
     // Uzun ortak masa; çalışanlar iki yanda karşılıklı
     const n = Math.max(1, calisanlar.length), yan = Math.ceil(n / 2);
-    const masaU = Math.max(2.4, yan * 1.5 + 0.4), mx = ODA_G / 2, mz = ODA_D / 2 - 0.2;
+    const masaU = Math.max(2.4, yan * 1.9 + 0.4), mx = ODA_G / 2, mz = ODA_D / 2 - 0.2;
     g.add(kutu(masaU, 1.3, 0.08, mat(R.masa, { roughness: 0.6 }), mx, 0.72, mz));
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => g.add(kutu(0.07, 0.07, 0.72, cer, mx + sx * (masaU / 2 - 0.1), 0, mz + sz * 0.55)));
     g.add(kutu(masaU - 0.3, 0.06, 0.04, mat(renk, { emissive: renk, emissiveIntensity: 0.25 }), mx, 0.8, mz, false));   // masa ortasında ekip rengi şerit
 
     calisanlar.forEach((c, i) => {
       const taraf = i % 2 ? 1 : -1, sira = Math.floor(i / 2);
-      const x = mx - masaU / 2 + 0.95 + sira * 1.5, z = mz + taraf * 1.05;
+      const x = mx - masaU / 2 + 0.95 + sira * 1.9, z = mz + taraf * 1.05;
       // Sandalye
       g.add(kutu(0.55, 0.55, 0.45, mat(R.sandalye), x, 0, z + taraf * 0.1));
       g.add(kutu(0.55, 0.08, 0.6, mat(R.sandalye), x, 0.45, z + taraf * 0.38));
