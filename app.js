@@ -221,6 +221,7 @@
       esc(S.ekip ? S.ekip.ad : '') + (d.merkez ? ', kaynak ' + esc(d.merkez) : '') + '</small></div>' +
       '<div class="saat">' + trSaat(now) + '<br><small>' + (S.guncelleme ? (yas < 60000 ? 'az önce güncellendi' : once(S.guncelleme) + ' güncellendi') : 'veri yok') + '</small></div>' +
       '<button class="ikonbtn' + (S.sekme === 'kayit' ? ' on' : '') + '" data-sekme="kayit" id="kayitAc" title="Kayıtlarda ara" aria-label="Kayıtlarda ara">' + ikon('ara') + '</button>' +
+      '<button class="ikonbtn' + (S.sekme === 'ofis' ? ' on' : '') + '" data-sekme="ofis" id="ofisAc" title="Ofis (yapay zekâ ekibi)" aria-label="Ofis">' + ikon('ofis') + '</button>' +
       (window.ReactNativeWebView ? '<button class="ikonbtn" id="bildAyar" title="Bildirim ayarları" aria-label="Bildirim ayarları">' + ikon('zil') + '</button>' : '') +
       (DEMO ? '' : '<button class="ikonbtn" id="cikis" title="Çıkış" aria-label="Çıkış">' + ikon('cikis') + '</button>') + '</header>' +
       (sosList.length && S.sekme !== 'talep' && !(S.sekme === 'ozet' && sosList.some((x) => x.durum !== 'İnceleniyor' && x.durum !== 'Çözüldü')) ? '<a class="sos-bant" href="#" data-sekme="talep">' + ikon('uyari') + (sosList.length > 1 ? sosList.length + ' SOS bildirimi var' : 'SOS bildirimi var') + '<u>Aç</u></a>' : '') +
@@ -576,6 +577,7 @@
     // Kayıtlar sekmesi (v3): içerik kalıcı bölümdür, çizimden sonra yerine taşınır
     h += '§kayit§<div id="kayitYer"></div>';
     h += '§sosyal§<div id="sosyalYer"></div>';
+    h += '§ofis§<div id="ofisYer"></div>';
 
     // Karne sekmesi
     h += '§karne§';
@@ -613,6 +615,7 @@
     if ($('kayitYer')) { if (KY.bk) KY.el.appendChild(KY.bk); $('kayitYer').appendChild(KY.el); }
     if ($('destekBildirimYer') && KY.bk) $('destekBildirimYer').appendChild(KY.bk);
     soTakipCiz();   // tik değişince (kendi ya da ekipten) liste güncellensin
+    if ($('ofisYer')) { ofKur(); $('ofisYer').appendChild(OF.el); }
     if ($('sosyalYer')) { soKur(); $('sosyalYer').appendChild(SO.el); if (SO.bekleyen) { SO.bekleyen = false; soCiz(); } }
     if (odak && odak !== document.activeElement && ((KY.el && KY.el.contains(odak)) || (KY.bk && KY.bk.contains(odak)))) {
       try { odak.focus(); if (odakSec != null) odak.setSelectionRange(odakSec, odakSec); } catch (e) { /* önemsiz */ }
@@ -1328,6 +1331,94 @@
   }
   const soSlug = (ad) => ad.toLowerCase().replace(/\.[^.]+$/, '').replace(/[çğıöşü]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' }[c])).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
+  /* ---------------- Ofis (yapay zekâ ekibi, 2026-12-13) ----------------
+     Görev: ofis_gorev tablosu; PC'deki F:\SoforBey-Ofis\sunucu.js alır ve çalıştırır. Ekip/canlılık: ofis_durum (tek satır). */
+  const OF = { el: null, gorevler: [], d: null, g: 0, acik: {}, durum: '' };
+  const OF_DURUM = { bosta: ['Boşta', 'r-gri'], calisiyor: ['Çalışıyor', 'r-uyari'], hata: ['Hata', 'r-acil'], bekliyor: ['Sırada', 'r-gri'], bitti: ['Bitti', 'r-ok'], iptal: ['İptal', 'r-gri'] };
+  async function ofYukle() {
+    if (DEMO) { if (!OF.d) ofDemo(); }
+    else if (S.db) {
+      const [d, g] = await Promise.all([
+        S.db.from('ofis_durum').select('veri,guncelleme').eq('id', 1).maybeSingle(),
+        S.db.from('ofis_gorev').select('id,metin,kime,durum,calisan,rapor,token,sure,veren,eklenme,bitis').order('id', { ascending: false }).limit(25)
+      ]);
+      if (d.error || g.error) OF.durum = 'Ofis okunamadı (bulut tablosu kurulmamış olabilir).';
+      else { OF.d = d.data && d.data.veri; OF.g = d.data ? Date.parse(d.data.guncelleme) : 0; OF.gorevler = g.data; OF.durum = ''; }
+    }
+    if (OF.el) ofCiz();
+  }
+  function ofDemo() {
+    const n = Date.now();
+    OF.g = n - 5000;
+    OF.d = { odalar: [{ id: 'yonetim', ad: 'Yönetim' }, { id: 'produksiyon', ad: 'Prodüksiyon Stüdyosu' }, { id: 'sosyal', ad: 'Sosyal Medya' }],
+      calisanlar: [{ id: 'genel-mudur', ad: 'Genel Müdür', oda: 'yonetim', gorev: 'İşi okur, doğru çalışana verir', durum: 'bosta' },
+        { id: 'video', ad: 'Video Editör', oda: 'produksiyon', gorev: 'Reklam videosu kurgu planı', durum: 'calisiyor' },
+        { id: 'kalite', ad: 'Kalite Kontrol', oda: 'produksiyon', gorev: 'Görsel ve video denetimi', durum: 'bosta' },
+        { id: 'icerik', ad: 'İçerikçi', oda: 'sosyal', gorev: 'Post metni, Reels kancası', durum: 'bosta' }] };
+    OF.gorevler = [{ id: 2, metin: 'Yılbaşı gecesi için Reels senaryosu hazırla', durum: 'calisiyor', calisan: 'video', eklenme: new Date(n - 120000).toISOString() },
+      { id: 1, metin: 'Bu haftanın 3 post metnini yaz', durum: 'bitti', calisan: 'icerik', token: 41200, sure: 74, rapor: '1) 3 post metni yazdım.\n2) F:\\SoforBey-Ofis\\calisanlar\\icerik\\icerik-2026-12-13-hafta.md\n3) Onay bekleyen yok.', eklenme: new Date(n - 3600000).toISOString() }];
+  }
+  const ofAd = (id) => { const c = OF.d && (OF.d.calisanlar || []).find((x) => x.id === id); return c ? c.ad : (id || ''); };
+  const ofHarf = (ad) => ad.split(/\s+/).map((k) => k[0]).join('').slice(0, 2).toLocaleUpperCase('tr');
+  function ofKur() {
+    if (OF.el) return;
+    OF.el = document.createElement('div');
+    const yon = S.ekip && S.ekip.rol === 'yonetici';
+    OF.el.innerHTML = '<div class="kart"><h3 style="margin:0 0 4px">Ofis</h3><div id="ofPc" class="kucuk"></div></div>' +
+      (yon ? '<div class="kart"><textarea id="ofMetin" rows="3" maxlength="2000" placeholder="Ekibe bir görev ver… örn. &quot;Bu hafta için 3 post metni yaz&quot;"></textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><select id="ofKime" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--cizgi);background:var(--kart);color:var(--yazi);font:inherit"></select>' +
+        '<button class="btn" id="ofVer" style="flex:none;width:auto;padding:0 18px">Görevi ver</button></div><div id="ofMesaj" class="kucuk" style="margin-top:6px"></div></div>' : '') +
+      '<div id="ofEkip"></div><div class="kart"><h3 style="margin:0 0 6px">Görevler</h3><div id="ofListe"></div></div>';
+    OF.el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-ofac],[data-ofiptal],#ofVer'); if (!b) return;
+      if (b.dataset.ofac) { OF.acik[b.dataset.ofac] = !OF.acik[b.dataset.ofac]; ofCiz(); }
+      else if (b.dataset.ofiptal) {
+        if (!confirm('Bu görev iptal edilsin mi?')) return;
+        if (DEMO) { OF.gorevler.find((x) => x.id === +b.dataset.ofiptal).durum = 'iptal'; ofCiz(); return; }
+        const r = await S.db.from('ofis_gorev').update({ durum: 'iptal' }).eq('id', +b.dataset.ofiptal);
+        if (r.error) alert('İptal edilemedi: ' + r.error.message); ofYukle();
+      } else {
+        const m = $('ofMetin').value.trim(), kime = $('ofKime').value || null;
+        if (m.length < 2) { $('ofMesaj').textContent = 'Önce görevi yaz.'; return; }
+        b.disabled = true;
+        if (DEMO) { OF.gorevler.unshift({ id: Date.now(), metin: m, kime, durum: 'bekliyor', eklenme: new Date().toISOString() }); }
+        else {
+          const r = await S.db.from('ofis_gorev').insert({ metin: m, kime });
+          if (r.error) { $('ofMesaj').textContent = 'Gönderilemedi: ' + r.error.message; b.disabled = false; return; }
+        }
+        $('ofMetin').value = ''; b.disabled = false;
+        $('ofMesaj').textContent = Date.now() - OF.g < 90000 ? 'Görev verildi. Rapor gelince burada ve Telegram\'da görünür.' : 'Görev sıraya alındı. Bilgisayar açılınca yapılacak.';
+        ofYukle();
+      }
+    });
+    ofYukle();
+  }
+  function ofCiz() {
+    if (!OF.el) return;
+    const d = OF.d || { odalar: [], calisanlar: [] }, canli = Date.now() - OF.g < 90000;
+    OF.el.querySelector('#ofPc').innerHTML = OF.durum ? esc(OF.durum) : '<span class="rozet ' + (canli ? 'r-ok' : 'r-gri') + '">' + (canli ? 'Bilgisayar açık' : 'Bilgisayar kapalı') + '</span> ' +
+      (canli ? 'Görevler hemen yapılır.' : 'Görevler sırada bekler, bilgisayar açılınca yapılır.') + (OF.g ? ' · Son sinyal ' + new Date(OF.g).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '');
+    const sec = OF.el.querySelector('#ofKime');
+    if (sec && sec.options.length !== (d.calisanlar || []).length) {
+      const v = sec.value;
+      sec.innerHTML = '<option value="">Genel müdür karar versin</option>' + (d.calisanlar || []).filter((c) => c.id !== 'genel-mudur').map((c) => '<option value="' + esc(c.id) + '">' + esc(c.ad) + '</option>').join('');
+      sec.value = v;
+    }
+    OF.el.querySelector('#ofEkip').innerHTML = (d.odalar || []).map((o) => {
+      const cs = (d.calisanlar || []).filter((c) => c.oda === o.id);
+      return cs.length ? '<div class="kart"><div class="kucuk" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">' + esc(o.ad) + '</div>' +
+        cs.map((c) => { const s = OF_DURUM[canli ? c.durum : 'bosta'] || OF_DURUM.bosta;
+          return '<div class="satir"><span class="ky-tur">' + esc(ofHarf(c.ad)) + '</span><div class="ad">' + esc(c.ad) + '<small>' + esc(c.gorev || '') + '</small></div><span class="rozet ' + s[1] + '">' + s[0] + '</span></div>'; }).join('') + '</div>' : '';
+    }).join('');
+    OF.el.querySelector('#ofListe').innerHTML = OF.gorevler.length ? OF.gorevler.map((g) => {
+      const s = OF_DURUM[g.durum] || OF_DURUM.bekliyor, ac = OF.acik[g.id];
+      const alt = [g.calisan ? ofAd(g.calisan) : g.kime ? ofAd(g.kime) : 'Genel müdür', new Date(g.eklenme).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), g.sure ? Math.round(g.sure / 60) + ' dk' : '', g.token ? Math.round(g.token / 1000) + 'k token' : ''].filter(Boolean).join(' · ');
+      return '<div style="border-top:1px solid var(--cizgi);padding:8px 0"><button class="satir yap" data-ofac="' + g.id + '" style="width:100%"><div class="ad">' + esc(g.metin.length > 120 && !ac ? g.metin.slice(0, 120) + '…' : g.metin) + '<small>' + esc(alt) + '</small></div><span class="rozet ' + s[1] + '">' + s[0] + '</span></button>' +
+        (ac && g.rapor ? '<div style="white-space:pre-wrap;font-size:14px;background:var(--bg);border-radius:10px;padding:10px;margin-top:6px">' + esc(g.rapor) + '</div>' : '') +
+        (g.durum === 'bekliyor' && S.ekip && S.ekip.rol === 'yonetici' ? '<button class="btn beyaz" data-ofiptal="' + g.id + '" style="margin-top:6px">İptal</button>' : '') + '</div>';
+    }).join('') : '<div class="kucuk">Henüz görev yok.</div>';
+  }
+
   async function soYukle() {
     if (DEMO) { if (!SO.satirlar.length) SO.satirlar = soDemo(); }
     else if (S.db) {
@@ -1997,6 +2088,8 @@
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'komutlar' }, () => komutlariYukle())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sosyal_kuyruk' }, () => soYukle())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ofis_gorev' }, () => { if (OF.el) ofYukle(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ofis_durum' }, () => { if (OF.el) ofYukle(); })
       .subscribe();
     soYukle();
     // Canlı bağlantı koparsa diye yedek yenileme + süreleri güncel tut
