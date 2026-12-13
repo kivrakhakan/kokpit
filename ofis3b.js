@@ -67,6 +67,7 @@ export function kur(kap, veri, secildi) {
 
   let kok = new THREE.Group(); sahne.add(kok);
   let kisiler = {}, ekranlar = {}, kisiEtiket = {}, merkez = new THREE.Vector3(), boyut = 30;
+  let yollar = {}, gmYer = null;   // yürüme: her çalışanın masadan kapıya yolu, müdür odasının noktaları
   const ahsap = ahsapDoku();
   const logoImg = new Image(); logoImg.src = 'kokpit-logo.png';
   const logoDoku = new THREE.TextureLoader().load('kokpit-logo.png', (t) => { t.colorSpace = THREE.SRGBColorSpace; });
@@ -74,7 +75,7 @@ export function kur(kap, veri, secildi) {
   function kur3(v) {
     sahne.remove(kok); kok.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     kok = new THREE.Group(); sahne.add(kok);
-    kisiler = {}; ekranlar = {}; kisiEtiket = {}; etiketler.innerHTML = '';
+    kisiler = {}; ekranlar = {}; kisiEtiket = {}; yollar = {}; gmYer = null; etiketler.innerHTML = '';
     const odalar = (v.odalar || []).filter((o) => (v.calisanlar || []).some((c) => c.oda === o.id));
     const sutun = Math.min(dikey() ? 2 : 3, Math.max(1, odalar.length));   // telefonda 2 sütun, taşmasın
     const satir = Math.ceil(odalar.length / sutun) || 1;
@@ -173,6 +174,8 @@ export function kur(kap, veri, secildi) {
       g.add(kutu(0.55, 0.08, 0.6, mat(R.sandalye), x, 0.45, z + taraf * 0.38));
       dizustu(g, c.id, x, 0.8, mz + taraf * 0.38, taraf);
       karakter(g, c, x, z, taraf, renk, i, false);
+      // Masadan çıkış: sol koridor içinden kapıya (masanın içinden geçmesin)
+      yollar[c.id] = { g, yerel: new THREE.Vector3(x, 0, z), cikis: [[0.55, z], [0.55, ODA_D - 0.5], [ODA_G / 2, ODA_D - 0.5], [ODA_G / 2, ODA_D + 0.7]].map(([a, b]) => new THREE.Vector3(ox + a, 0, oz + b)) };
     });
   }
 
@@ -204,13 +207,14 @@ export function kur(kap, veri, secildi) {
     });
     k.position.set(x, 0, z); g.add(k);
     k.userData.id = c.id; govde.userData.id = c.id; yuz.userData.id = c.id;
-    kisiler[c.id] = { k, bas, faz: i * 1.7 };
+    kisiler[c.id] = { k, bas, faz: i * 1.7, taraf };
     kisiEtiket[c.id] = oEtiket('o3-kisi', c.ad, null, c.id);
     kisiEtiket[c.id].nesne = bas; kisiEtiket[c.id].oy = 0.55 + (i % 4 > 1 ? 0.9 : 0);   // yan yana olanların etiketi farklı yükseklikte
   }
 
   // Genel Müdür makam odası: büyük ceviz masa, yüksek deri koltuk, misafir koltukları, kitaplık
   function makamOdasi(g, renk, calisanlar) {
+    const ox = g.position.x, oz = g.position.z;
     const ceviz = mat(0x5b3419, { roughness: 0.45 }), deri = mat(0x1a1a1a, { roughness: 0.4 }), altin = mat(0xc9a046, { metalness: 0.7, roughness: 0.3 });
     const mx = ODA_G / 2, mz = 2.5;
     g.add(kutu(3.2, 1.3, 0.1, ceviz, mx, 0.72, mz));                       // masa üstü
@@ -236,7 +240,11 @@ export function kur(kap, veri, secildi) {
     g.add(kutu(0.5, 0.5, 0.5, mat(0xe9e4dc), ODA_G - 0.7, 0, 0.7));
     const y = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), mat(R.bitki, { flatShading: true })); y.position.set(ODA_G - 0.7, 1.1, 0.7); y.castShadow = true; g.add(y);
     calisanlar.forEach((c, i) => {
-      if (i === 0) { dizustu(g, c.id, mx - 0.5, 0.82, mz - 0.25, -1); karakter(g, c, mx, mz - 0.85, -1, renk, i, true); }
+      if (i === 0) {
+        dizustu(g, c.id, mx - 0.5, 0.82, mz - 0.25, -1); karakter(g, c, mx, mz - 0.85, -1, renk, i, true);
+        const V = (a, b, y) => new THREE.Vector3(ox + a, y || 0, oz + b);
+        gmYer = { huzur: V(mx, mz + 1.05), ic: V(ODA_G / 2, ODA_D - 0.6), kapi: V(ODA_G / 2, ODA_D + 0.7), kagit: V(mx - 0.2, mz + 0.4, 0.83) };
+      }
       else karakter(g, c, mx + (i % 2 ? -0.9 : 0.9), mz + 1.5, 1, renk, i, false);   // ileride yönetimde başka biri olursa misafir koltuğunda
     });
   }
@@ -255,10 +263,50 @@ export function kur(kap, veri, secildi) {
   function durumla(v) {
     (v.calisanlar || []).forEach((c) => {
       const d = c.durum || 'bosta', ek = ekranlar[c.id], et = kisiEtiket[c.id];
-      if (ek) { ek.emissive.setHex(d === 'calisiyor' ? 0x29e05a : d === 'hata' ? 0xff3b4f : 0x000000); ek.emissiveIntensity = d === 'bosta' ? 0 : 1.2; }
+      const p = kisiler[c.id], once = p && p.d;
+      if (p) p.d = d;
+      // Görev yeni geldiyse: müdüre git, kâğıdı al, masaya dön (ekran dönünce yanar)
+      if (p && once && once !== 'calisiyor' && d === 'calisiyor' && c.id !== 'genel-mudur' && !p.yuru) yuruBaslat(c.id);   // yürüme 'animasyonu azalt' açıkken de olur (istenen içerik); yalnız boşta sallanma kapanır
+      if (ek) ekranAyar(ek, p && p.yuru ? 'bosta' : d);
       if (et) { et.e.dataset.d = d; et.e.title = c.ad + (d === 'calisiyor' ? ': çalışıyor' : d === 'hata' ? ': hata' : ': boşta'); }
-      if (kisiler[c.id]) kisiler[c.id].d = d;
     });
+  }
+  function ekranAyar(ek, d) { ek.emissive.setHex(d === 'calisiyor' ? 0x29e05a : d === 'hata' ? 0xff3b4f : 0x000000); ek.emissiveIntensity = d === 'bosta' ? 0 : 1.2; }
+
+  const kagitGeo = new THREE.BoxGeometry(0.3, 0.015, 0.4), kagitMat = mat(0xffffff, { roughness: 0.9 });
+  function yuruBaslat(id) {
+    const p = kisiler[id], y = yollar[id];
+    if (!y || !gmYer) return;
+    const git = y.cikis.slice(), kapi = git[git.length - 1], xKor = KORIDOR / 2;
+    if (Math.abs(kapi.z - gmYer.kapi.z) > 0.1) git.push(new THREE.Vector3(xKor, 0, kapi.z), new THREE.Vector3(xKor, 0, gmYer.kapi.z));   // sol koridordan müdürün sırasına
+    git.push(gmYer.kapi, gmYer.ic, gmYer.huzur);
+    const masa = y.g.localToWorld(y.yerel.clone());
+    p.yuru = { noktalar: git, i: 0, geri: false, bekle: 0, donus: git.slice(0, -1).reverse().concat([masa]) };
+    kok.attach(p.k);
+  }
+  function yuruAdim(id, p, dt, t) {
+    const w = p.yuru, k = p.k, yon = (dx, dz) => Math.atan2(dx, dz) + (p.taraf > 0 ? Math.PI : 0);
+    if (w.bekle > 0) {   // müdürün karşısında: kâğıt masadan eline geçer
+      w.bekle -= dt; k.rotation.y = yon(0, -1); k.position.y = 0;
+      if (w.bekle <= 0.7 && w.kagit && w.kagit.parent !== k) { k.attach(w.kagit); w.kagit.position.set(0.12, 0.95, -p.taraf * 0.33); w.kagit.rotation.set(0.5 * -p.taraf, 0, 0); }
+      return;
+    }
+    const h = w.noktalar[w.i], dx = h.x - k.position.x, dz = h.z - k.position.z, m = Math.hypot(dx, dz), adim = 2.6 * dt;
+    k.rotation.y = yon(dx, dz); k.position.y = Math.abs(Math.sin(t / 95)) * 0.07;   // yürürken hafif sekme
+    if (m > adim) { k.position.x += dx / m * adim; k.position.z += dz / m * adim; return; }
+    k.position.x = h.x; k.position.z = h.z; w.i++;
+    if (w.i < w.noktalar.length) return;
+    if (!w.geri) {   // müdüre vardı
+      w.geri = true; w.i = 0; w.noktalar = w.donus; w.bekle = 1.6;
+      w.kagit = new THREE.Mesh(kagitGeo, kagitMat); w.kagit.position.copy(gmYer.kagit); w.kagit.castShadow = true; kok.add(w.kagit);
+      return;
+    }
+    // masaya döndü: otur, kâğıdı masaya bırak, çalışmaya başla
+    const y = yollar[id];
+    y.g.attach(k); k.position.copy(y.yerel); k.rotation.y = 0;
+    if (w.kagit) { if (p.masaKagit) p.masaKagit.removeFromParent(); y.g.attach(w.kagit); w.kagit.position.set(y.yerel.x + 0.38, 0.81, y.yerel.z - p.taraf * 0.55); w.kagit.rotation.set(0, 0.3, 0); p.masaKagit = w.kagit; }
+    p.yuru = null;
+    if (ekranlar[id]) ekranAyar(ekranlar[id], p.d);
   }
 
   // Kamera: sürükle = döndür, tekerlek/iki parmak = yakınlaştır
@@ -325,8 +373,10 @@ export function kur(kap, veri, secildi) {
     if (!calisiyor) return;
     requestAnimationFrame(ciz);
     if (document.hidden || !kap.isConnected) return;
-    if (t - son < 30) return; son = t;   // ~30 kare/sn yeter, pil korunur
+    if (t - son < 30) return; const dt = Math.min(0.1, (t - son) / 1000); son = t;   // ~30 kare/sn yeter, pil korunur
+    Object.entries(kisiler).forEach(([id, p]) => { if (p.yuru) yuruAdim(id, p, dt, t); });
     if (!hareketAz) Object.values(kisiler).forEach((p) => {
+      if (p.yuru) return;
       const s = t / 1000 + p.faz;
       p.bas.position.y = 1.36 + (p.d === 'calisiyor' ? Math.abs(Math.sin(s * 7)) * 0.035 : Math.sin(s * 0.9) * 0.012);
       p.bas.rotation.y = p.d === 'calisiyor' ? Math.sin(s * 2.1) * 0.12 : Math.sin(s * 0.4) * 0.25;
