@@ -1384,7 +1384,13 @@
         const m = $('ofMetin').value.trim(), kime = $('ofKime').value || null;
         if (m.length < 2) { $('ofMesaj').textContent = 'Önce görevi yaz.'; return; }
         b.disabled = true;
-        if (DEMO) { OF.gorevler.unshift({ id: Date.now(), metin: m, kime, durum: 'bekliyor', eklenme: new Date().toISOString() }); }
+        if (DEMO) {
+          // Demo: görevi alan çalışan müdüre gidip kâğıdı alır, 30 sn çalışır
+          const ci = OF.d.calisanlar.find((x) => x.id === (kime || 'icerik')) || {};
+          const g = { id: Date.now(), metin: m, kime, calisan: ci.id, durum: 'calisiyor', eklenme: new Date().toISOString() };
+          OF.gorevler.unshift(g); ci.durum = 'calisiyor';
+          setTimeout(() => { ci.durum = 'bosta'; g.durum = 'bitti'; g.rapor = 'Demo: görev tamamlandı.'; ofCiz(); }, 30000);
+        }
         else {
           const r = await S.db.from('ofis_gorev').insert({ metin: m, kime });
           if (r.error) { $('ofMesaj').textContent = 'Gönderilemedi: ' + r.error.message; b.disabled = false; return; }
@@ -1406,7 +1412,7 @@
     if (OF.o3) OF.o3.guncelle(v3);
     else if (v3.calisanlar.length && !OF.o3yuk && window.WebGLRenderingContext) {
       OF.o3yuk = true;
-      import('./ofis3b.js?v=12').then((m) => {
+      import('./ofis3b.js?v=14').then((m) => {
         const kap = OF.el.querySelector('#of3b'); kap.innerHTML = '';
         OF.o3 = m.kur(kap, v3, (id) => {
           const s = OF.el.querySelector('#ofKime');
