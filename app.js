@@ -1604,6 +1604,8 @@
         SO.secili = g; SO.ay = g.slice(0, 7); soGuncelle(s.id, { tarih: g }, 'Post ' + g.split('-').reverse().join('.') + ' gününe taşındı.');
       }
       else if (b.dataset.sondaki && s) soSondaki(s);
+      else if (b.dataset.indir && s) soIndir(s, b);
+      else if (b.dataset.kopyala && s) navigator.clipboard.writeText(s.metin).then(() => bildir('Metin kopyalandı. Instagram\'da açıklama kısmına yapıştır.'), () => prompt('Metni seçip kopyala:', s.metin));
       else if (b.dataset.yeni && s) soGuncelle(s.id, { durum: b.dataset.yeni }, b.dataset.yeni === 'atlandi' ? 'Bu gün atlandı, post paylaşılmayacak.' : 'Post yeniden sıraya alındı.');
     });
     SO.el.addEventListener('change', (e) => {
@@ -1632,6 +1634,30 @@
     }
     return h + '</div>';
   }
+  // Telefonda paylaşım menüsü (Fotoğraflara kaydet / Instagram), PC'de indirme. Dosyalar önce alınır; telefon
+  // beklemeden sonra paylaşımı reddederse ikinci dokunuşta hazır dosyayla açılır.
+  async function soIndir(s, b) {
+    if (window.ReactNativeWebView) return bildir('Uygulamanın içinden indirilemiyor. Kokpit\'i telefonun tarayıcısında (kivrakhakan.github.io/kokpit) açıp oradan indir.');
+    const yollar = s.tur === 'reels' ? [s.dosyalar[0]] : s.dosyalar, eski = b.textContent;
+    if (!SO.indir || SO.indir.id !== s.id) {
+      b.disabled = true; b.textContent = 'Hazırlanıyor…';
+      try {
+        const files = await Promise.all(yollar.map(async (f, i) => {
+          const r = await fetch(soUrl(f)); if (!r.ok) throw new Error('dosya alınamadı (' + r.status + ')');
+          const bl = await r.blob();
+          return new File([bl], 'soforbey-' + s.tarih + (yollar.length > 1 ? '-' + (i + 1) : '') + '.' + (f.split('.').pop() || 'jpg'), { type: bl.type });
+        }));
+        SO.indir = { id: s.id, files };
+      } catch (e) { return bildir('İndirilemedi: ' + e.message); }
+      finally { b.disabled = false; b.textContent = eski; }
+    }
+    const files = SO.indir.files;
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files })) {
+      try { return await navigator.share({ files }); }
+      catch (e) { if (e.name === 'AbortError') return; if (e.name === 'NotAllowedError') { b.textContent = 'Hazır, tekrar dokun'; return; } }
+    }
+    files.forEach((f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); });
+  }
   function soAyrinti() {
     const yon = S.ekip.rol === 'yonetici', g = SO.secili;
     if (!g) return '<div class="so-bos">Bir güne dokun, o günün postu burada açılır.</div>';
@@ -1650,6 +1676,9 @@
         (SO.duzenle === s.id
           ? '<textarea rows="7" maxlength="2200" aria-label="Post metni">' + esc(s.metin) + '</textarea><div class="ikili"><button class="btn yesil" data-kaydet="1" data-id="' + esc(s.id) + '">Kaydet</button><button class="btn" data-vazgec="1">Vazgeç</button></div>'
           : '<div class="so-metin' + (s.metin ? '' : ' yok') + '">' + (s.metin ? esc(s.metin) : 'Metin yok. Bu haliyle yazısız paylaşılır.') + '</div>') +
+        // elle paylaşım (Meta bağlanana kadar): Cio telefondan indirip Instagram'a kendisi atar
+        '<div class="so-islem"><button class="btn yesil" data-indir="1" data-id="' + esc(s.id) + '">' + (s.tur === 'reels' ? 'Videoyu' : s.dosyalar.length > 1 ? 'Görselleri (' + s.dosyalar.length + ')' : 'Görseli') + ' indir / Instagram\'a gönder</button>' +
+        (s.metin ? '<button class="btn" data-kopyala="1" data-id="' + esc(s.id) + '">Metni kopyala</button>' : '') + '</div>' +
         (de && SO.duzenle !== s.id ? '<div class="so-islem">' +
           '<button class="btn" data-duzenle="1" data-id="' + esc(s.id) + '">Metni düzelt</button>' +
           '<div class="so-tasi"><input type="date" min="' + soBugun() + '" value="' + esc(s.tarih) + '" data-tarih="' + esc(s.id) + '" aria-label="Yeni gün"><button class="btn" data-tasi="1" data-id="' + esc(s.id) + '">Güne taşı</button></div>' +
