@@ -1476,7 +1476,7 @@
   async function soSondaki(s) {
     const gunluk = SO.satirlar.filter((x) => x.durum !== 'atlandi' && x.tur !== 'reels');
     const dolu = new Set(gunluk.map((x) => x.tarih));
-    let son = s.tarih; while (dolu.has(soGunEkle(son, 1))) son = soGunEkle(son, 1);   // aralıksız günlük dizinin son günü
+    let son = s.tarih; while (dolu.has(soGunEkle(son, 2))) son = soGunEkle(son, 2);   // 2 günde bir dizinin son günü
     const yeni = gunluk.filter((x) => x.id !== s.id && x.durum === 'bekliyor' && x.tarih > s.tarih && x.tarih <= son && !SO_OZEL_AD.test(x.dosyalar[0]))
       .sort((a, b) => b.tarih.localeCompare(a.tarih))[0];
     if (!yeni) { SO.durum = 'Yerine koyacak post bulunamadı. "Bu günü atla" ile boş bırakabilirsin.'; return soCiz(); }
@@ -1491,6 +1491,30 @@
     SO.durum = ad(s) + ' atlandı, yerine ' + ad(yeni) + ' geldi (' + eski.split('-').reverse().join('.') + ' gününden).';
     if (DEMO) return soCiz();
     await soYukle(); soCiz();
+  }
+  // Sıradaki postları yarından itibaren 2 günde bire dizer; özel gün postları ve Reels yerinde kalır, sıra korunur
+  async function soSeyrelt() {
+    if (!confirm('Sıradaki postlar 2 günde bir olacak şekilde yeniden dizilsin mi?\n\nÖzel gün postları ve Reels yerinde kalır, sıra değişmez.')) return;
+    const bugun = soBugun(), yarin = soGunEkle(bugun, 1);
+    const post = SO.satirlar.filter((x) => x.tur !== 'reels' && x.durum === 'bekliyor' && x.tarih >= yarin);
+    const ozelMi = (x) => SO_OZEL_AD.test(x.dosyalar[0]), ozel = new Set(post.filter(ozelMi).map((x) => x.tarih));
+    let gun = SO.satirlar.some((x) => x.tur !== 'reels' && x.durum !== 'atlandi' && x.tarih === bugun) ? soGunEkle(yarin, 1) : yarin;
+    const plan = [];
+    for (const s of post.filter((x) => !ozelMi(x)).sort((a, b) => a.tarih.localeCompare(b.tarih))) {
+      while (ozel.has(gun) || ozel.has(soGunEkle(gun, -1)) || ozel.has(soGunEkle(gun, 1))) gun = soGunEkle(gun, 1);
+      if (s.tarih !== gun) plan.push([s, gun]);
+      gun = soGunEkle(gun, 2);
+    }
+    let ok = 0;
+    for (const [s, g] of plan) {
+      if (ok % 10 === 0) { SO.durum = 'Diziliyor: ' + ok + '/' + plan.length; soCiz(); }
+      if (DEMO) { s.tarih = g; ok++; continue; }
+      const r = await S.db.from('sosyal_kuyruk').update({ tarih: g }).eq('id', s.id).eq('durum', 'bekliyor').select('id');
+      if (!r.error && r.data.length) ok++;
+    }
+    SO.durum = (plan.length ? ok + ' post yeniden dizildi' + (ok < plan.length ? ', ' + (plan.length - ok) + ' taşınamadı' : '') : 'Zaten 2 günde bir') + '. Son post: ' + soGunEkle(gun, -2).split('-').reverse().join('.') + '.';
+    if (!DEMO) await soYukle();
+    soCiz();
   }
   // Instagram yalnız JPEG kabul eder, en geniş 1440 px
   async function soJpeg(d) {
@@ -1525,7 +1549,7 @@
     const var_ = new Set(SO.satirlar.flatMap((x) => x.dosyalar));
     const uygun = hepsi.filter((x) => !var_.has(x.yol)).sort((a, b) => a.f.name.localeCompare(b.f.name, 'tr', { numeric: true }));
     if (!uygun.length) { SO.durum = doldu ? doldu + ' postun metni dolduruldu. Yeni dosya yok.' : 'Yeni dosya yok, hepsi zaten takvimde.'; return soYukle(); }
-    // Başlangıç: yarın ya da metinler.json'daki _baslangic (hangisi sonraysa). Her gün 1 post; Reels ayrı: haftada 3 (Pzt/Çar/Cum 12:30).
+    // Başlangıç: yarın ya da metinler.json'daki _baslangic (hangisi sonraysa). 2 günde 1 post; Reels ayrı: haftada 3 (Pzt/Çar/Cum 12:30).
     const yarin = [soGunEkle(soBugun(), 1), M._baslangic || ''].sort().pop();
     const gunler = (reels) => new Set(SO.satirlar.filter((x) => x.durum !== 'atlandi' && (x.tur === 'reels') === reels).map((x) => x.tarih));
     const dolu = gunler(false), doluR = gunler(true);
@@ -1546,8 +1570,9 @@
     Object.keys(seri).forEach((k) => { seri[k] = seri[k].filter((g) => !sira.includes(g.ad)); });
     const kuyruk = sirali, gruplar = Object.values(seri);
     while (gruplar.some((q) => q.length)) gruplar.forEach((q) => { if (q.length) kuyruk.push(q.shift()); });
+    // 2026-12-15 kullanıcı kararı: post 2 günde bir (önceki ya da sonraki gün doluysa ilerle)
     let gun = yarin;
-    kuyruk.filter((g) => g.tur !== 'reels').forEach((g) => { while (dolu.has(gun)) gun = soGunEkle(gun, 1); g.tarih = gun; dolu.add(gun); });
+    kuyruk.filter((g) => g.tur !== 'reels').forEach((g) => { while (dolu.has(gun) || dolu.has(soGunEkle(gun, -1)) || dolu.has(soGunEkle(gun, 1))) gun = soGunEkle(gun, 1); g.tarih = gun; dolu.add(gun); gun = soGunEkle(gun, 2); });
     gun = yarin;
     kuyruk.filter((g) => g.tur === 'reels').forEach((g) => { while (doluR.has(gun) || !reelsGunu(gun)) gun = soGunEkle(gun, 1); g.tarih = gun; doluR.add(gun); });
     let ok = 0;
@@ -1605,6 +1630,7 @@
       }
       else if (b.dataset.sondaki && s) soSondaki(s);
       else if (b.dataset.indir && s) soIndir(s, b);
+      else if (b.dataset.seyrelt) soSeyrelt();
       else if (b.dataset.kopyala && s) navigator.clipboard.writeText(s.metin).then(() => bildir('Metin kopyalandı. Instagram\'da açıklama kısmına yapıştır.'), () => prompt('Metni seçip kopyala:', s.metin));
       else if (b.dataset.yeni && s) soGuncelle(s.id, { durum: b.dataset.yeni }, b.dataset.yeni === 'atlandi' ? 'Bu gün atlandı, post paylaşılmayacak.' : 'Post yeniden sıraya alındı.');
     });
@@ -1827,7 +1853,7 @@
       '<div class="so-p-say"><span><b>' + aktif.filter((x) => x.durum === 'paylasildi').length + '</b>paylaşıldı</span><span><b>' + aktif.filter((x) => x.durum === 'bekliyor' && x.tarih >= b).length + '</b>sırada</span>' +
       '<span' + (dolu < 7 ? ' class="az"' : '') + '><b>' + dolu + '/30</b>gün dolu</span>' + (yeni ? '<span class="yeni"><b>' + yeni + '</b>yeni yorum</span>' : '') + '</div>' +
       (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
-        '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label></div>' : '') +
+        '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label><button class="btn" data-seyrelt="1">2 günde bire diz</button></div>' : '') +
       (SO.durum ? '<p role="status" class="so-durum">' + esc(SO.durum) + '</p>' : '') +
       '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
         '<button role="tab" aria-selected="' + (bolum === k) + '" data-bolum="' + k + '">' + ad + '</button>').join('') + '</div></div>';
