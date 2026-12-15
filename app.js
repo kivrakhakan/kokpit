@@ -1637,15 +1637,21 @@
   // Telefonda paylaşım menüsü (Fotoğraflara kaydet / Instagram), PC'de indirme. Dosyalar önce alınır; telefon
   // beklemeden sonra paylaşımı reddederse ikinci dokunuşta hazır dosyayla açılır.
   async function soIndir(s, b) {
-    if (window.ReactNativeWebView) return bildir('Uygulamanın içinden indirilemiyor. Kokpit\'i telefonun tarayıcısında (kivrakhakan.github.io/kokpit) açıp oradan indir.');
     const yollar = s.tur === 'reels' ? [s.dosyalar[0]] : s.dosyalar, eski = b.textContent;
+    const ad = (f, i) => 'soforbey-' + s.tarih + (yollar.length > 1 ? '-' + (i + 1) : '') + '.' + (f.split('.').pop() || 'jpg');
+    // Uygulama (WebView) blob indiremez: Supabase ?download= adresi "ek" olarak gelir, uygulama onu telefonun
+    // tarayıcısına verir, dosya İndirilenler'e (galeri) iner. APK değişikliği gerekmez.
+    if (window.ReactNativeWebView && !DEMO) {
+      yollar.forEach((f, i) => setTimeout(() => { location.href = S.db.storage.from('sosyal').getPublicUrl(f, { download: ad(f, i) }).data.publicUrl; }, i * 1500));
+      return bildir(yollar.length > 1 ? yollar.length + ' dosya sırayla iniyor. Galeride "İndirilenler"de.' : 'İniyor. Galeride "İndirilenler"de.');
+    }
     if (!SO.indir || SO.indir.id !== s.id) {
       b.disabled = true; b.textContent = 'Hazırlanıyor…';
       try {
         const files = await Promise.all(yollar.map(async (f, i) => {
           const r = await fetch(soUrl(f)); if (!r.ok) throw new Error('dosya alınamadı (' + r.status + ')');
           const bl = await r.blob();
-          return new File([bl], 'soforbey-' + s.tarih + (yollar.length > 1 ? '-' + (i + 1) : '') + '.' + (f.split('.').pop() || 'jpg'), { type: bl.type });
+          return new File([bl], ad(f, i), { type: bl.type });
         }));
         SO.indir = { id: s.id, files };
       } catch (e) { return bildir('İndirilemedi: ' + e.message); }
