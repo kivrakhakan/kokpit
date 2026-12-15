@@ -1494,11 +1494,13 @@
   }
   // Sıradaki postları yarından itibaren 2 günde bire dizer; özel gün postları ve Reels yerinde kalır, sıra korunur
   async function soSeyrelt() {
-    if (!confirm('Sıradaki postlar 2 günde bir olacak şekilde yeniden dizilsin mi?\n\nÖzel gün postları ve Reels yerinde kalır, sıra değişmez.')) return;
+    if (!confirm('Sıradaki postlar 2 günde bir olacak şekilde yeniden dizilsin mi?\n\nÖzel gün postları ve Reels yerinde kalır, Reels günü ayrıca post olmaz, sıra değişmez.')) return;
     const bugun = soBugun(), yarin = soGunEkle(bugun, 1);
     const post = SO.satirlar.filter((x) => x.tur !== 'reels' && x.durum === 'bekliyor' && x.tarih >= yarin);
-    const ozelMi = (x) => SO_OZEL_AD.test(x.dosyalar[0]), ozel = new Set(post.filter(ozelMi).map((x) => x.tarih));
-    let gun = SO.satirlar.some((x) => x.tur !== 'reels' && x.durum !== 'atlandi' && x.tarih === bugun) ? soGunEkle(yarin, 1) : yarin;
+    // Reels günü o günün paylaşımıdır (kullanıcı kararı 2026-12-15): özel gün gibi sabit, yanına görsel post gelmez
+    const ozelMi = (x) => SO_OZEL_AD.test(x.dosyalar[0]);
+    const ozel = new Set(post.filter(ozelMi).concat(SO.satirlar.filter((x) => x.tur === 'reels' && x.durum !== 'atlandi' && x.tarih >= yarin)).map((x) => x.tarih));
+    let gun = SO.satirlar.some((x) => x.durum !== 'atlandi' && x.tarih === bugun) ? soGunEkle(yarin, 1) : yarin;
     const plan = [];
     for (const s of post.filter((x) => !ozelMi(x)).sort((a, b) => a.tarih.localeCompare(b.tarih))) {
       while (ozel.has(gun) || ozel.has(soGunEkle(gun, -1)) || ozel.has(soGunEkle(gun, 1))) gun = soGunEkle(gun, 1);
