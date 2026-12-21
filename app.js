@@ -1969,6 +1969,21 @@
   const KY = { el: null, tur: 'hepsi', bekleyen: null, sonuc: null, hata: '', zamanlayici: null, hedef: 'sofor', uye: null };
   const KY_AD = { is: 'İş', ilan: 'İlan', uye: 'Üye' };
   const KY_HEDEF = { sofor: 'Şoförler', musteri: 'Müşteriler', tum: 'Tüm üyeler' };
+  // Hazır bildirim metinleri (2026-12-22). Şimdilik formu doldurur; 'zaman' ileride otomatik gönderim için önerilen gün/saat.
+  // Kural: esprili olabilir; kırıcı, ayrımcı, siyasi ya da korkutucu dil yok.
+  const BILDIRIM_SABLON = [
+    { ad: 'Çevirme', hedef: 'musteri', zaman: 'Cuma ve cumartesi 21:00', baslik: 'Çevirmeye değil, Şoför Bey\'e yakalan 🚓', mesaj: 'Bu akşam bir iki kadeh mi var? Direksiyonu bize bırak; seni de aracını da güvenle evine götürelim.' },
+    { ad: 'Çok kaçırdın', hedef: 'musteri', zaman: 'Cumartesi 23:30', baslik: 'Bu gece biraz fazla mı kaçırdın? 🍷', mesaj: 'Dert etme, biz ayığız. Uygulamadan şoför çağır, aracınla birlikte seni evine bırakalım.' },
+    { ad: 'Ehliyet', hedef: 'musteri', zaman: 'Perşembe 20:00', baslik: 'Ehliyetin cebinde kalsın 🪪', mesaj: 'Alkollü araç kullanmak ehliyetten ve paradan etmenin en kısa yolu. Bir dokunuşla Şoför Bey çağır, keyfin yarım kalmasın.' },
+    { ad: 'Cuma akşamı', hedef: 'musteri', zaman: 'Cuma 18:00', baslik: 'Cuma akşamı planın hazır mı? 🎉', mesaj: 'Eğlence senden, dönüş yolu bizden. Gece dönüşün için şoförünü şimdiden ayırt.' },
+    { ad: 'Rakı balık', hedef: 'musteri', zaman: 'Cumartesi 19:00', baslik: 'Rakı balık akşamı mı? 🐟', mesaj: 'Sofrada muhabbet uzasın, dönüşü hiç düşünme. Şoför Bey seni aracınla evine bırakır.' },
+    { ad: 'Düğün, davet', hedef: 'musteri', zaman: 'Cumartesi 17:00', baslik: 'Düğün, davet, kutlama mı var? 💃', mesaj: 'Gönlünce eğlen, halaya da katıl. Dönüşte aracını Şoför Bey kullanır.' },
+    { ad: 'Maç günü', hedef: 'musteri', zaman: 'Büyük maç günleri, maçtan 2 saat önce', baslik: 'Maç keyfi var, dönüş derdi yok ⚽', mesaj: 'Maçı arkadaşlarınla izle, golü doya doya kutla. Eve dönüşte direksiyon bizde.' },
+    { ad: 'Seni bekleyenler', hedef: 'musteri', zaman: 'Pazar 19:00', baslik: 'Evde seni bekleyenler var ❤️', mesaj: 'Bir kadeh bile dikkati dağıtır. İçtiysen direksiyona geçme, Şoför Bey\'i çağır; sağ salim evde ol.' },
+    { ad: 'Yılbaşı', hedef: 'musteri', zaman: '31 Aralık 18:00', baslik: 'Yılbaşı gecesi direksiyon bizde 🎄', mesaj: 'Yeni yıla güvenle gir. Gece dönüşün için şoförünü şimdiden ayırt; MEMNUNOLDUK koduyla %20 indirim seni bekliyor.' },
+    { ad: 'Şoför: hafta sonu', hedef: 'sofor', zaman: 'Cuma 17:00', baslik: 'Hafta sonu yoğunluğu geliyor 🚗', mesaj: 'Cuma ve cumartesi gecesi talepler artıyor. Uygulamayı açık tut, çevrimiçi ol, daha çok iş al.' },
+    { ad: 'Şoför: teşekkür', hedef: 'sofor', zaman: 'Pazar 20:00', baslik: 'Emeğin için teşekkürler 🙏', mesaj: 'Bu hafta da misafirlerimizi güvenle evlerine ulaştırdın. Şoför Bey ailesi olarak teşekkür ederiz.' }
+  ];
   function kayitKur() {
     if (KY.el) return KY.el;
     const el = document.createElement('div');
@@ -1983,6 +1998,9 @@
       '<div id="kySonuc"><div class="bos">Telefonun son hanelerini, müşteri adını ya da iş numarasını yaz. Aramayı açık bilgisayardaki eklenti yapar, birkaç saniye sürer.</div></div></div>' +
       (yonetici
         ? '<div class="kart" id="kyBildirim"><h2>Uygulama bildirimi gönder</h2>' +
+          '<label class="ky-et">Hazır metinler</label><div class="ky-cipler" id="kySablon">' +
+          BILDIRIM_SABLON.map((s, i) => '<button type="button" class="ky-cip" data-ks="' + i + '" aria-pressed="false">' + esc(s.ad) + '</button>').join('') + '</div>' +
+          '<small class="alt" id="kyZaman">Birine dokun, başlık ve mesaj dolsun; istersen değiştirip gönder.</small>' +
           '<label class="ky-et">Kime</label><div class="ky-cipler" id="kyHedef"></div>' +
           '<label class="ky-et" for="kyBas">Başlık</label><input id="kyBas" class="ky-alan" maxlength="120">' +
           '<label class="ky-et" for="kyMsj">Mesaj</label><textarea id="kyMsj" class="ky-alan" maxlength="1000" rows="4"></textarea>' +
@@ -2005,6 +2023,19 @@
       const on = () => { KY.bk.querySelector('#kyOb').textContent = KY.bk.querySelector('#kyBas').value.trim() || 'Başlık'; KY.bk.querySelector('#kyOm').textContent = KY.bk.querySelector('#kyMsj').value.trim(); };
       KY.bk.querySelector('#kyBas').oninput = on;
       KY.bk.querySelector('#kyMsj').oninput = on;
+      KY.bk.querySelector('#kySablon').onclick = (e) => {
+        const b = e.target.closest('[data-ks]');
+        if (!b) return;
+        const s = BILDIRIM_SABLON[+b.dataset.ks];
+        KY.bk.querySelector('#kyBas').value = s.baslik;
+        KY.bk.querySelector('#kyMsj').value = s.mesaj;
+        KY.bk.querySelectorAll('#kySablon [data-ks]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        KY.bk.querySelector('#kyZaman').textContent = 'Önerilen gönderim: ' + s.zaman + ' · ' + KY_HEDEF[s.hedef];
+        KY.hedef = s.hedef;
+        KY.uye = null;
+        kayitHedefCiz();
+        on();
+      };
       KY.bk.querySelector('#kyHedef').onclick = (e) => {
         const b = e.target.closest('[data-kh]');
         if (!b) return;
