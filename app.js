@@ -498,6 +498,30 @@
         h += '</div>';
       }
     }
+    // Kampanyalar (eklenti 9.47 özeti, yalnız yönetici): liste + yeni / düzenle (pencere) + aktif/pasif. Siteye eklenti yazar.
+    if (S.ekip && S.ekip.rol === 'yonetici') {
+      const kl = Array.isArray(d.kampanyalar) ? d.kampanyalar : null;
+      h += '<button class="btn dbil-ac" id="kampAc" aria-expanded="' + !!S.kamp + '">' +
+        (S.kamp ? 'Kampanyaları kapat' : '🎟 Kampanyalar' + (kl ? ' <span class="rozet r-ok">' + kl.filter((x) => x.durum === 'Aktif').length + ' aktif</span>' : '')) + '</button>';
+      if (S.kamp) {
+        const yeniBek = S.komutlar.some((k) => k.tur === 'kampanya' && k.ilan_tipi === 'ekle' && k.durum === 'bekliyor');
+        h += '<div class="kart" id="kampKart"><h2>Kampanyalar <span>' + (kl ? kl.length + ' kayıt' : '') + '</span></h2>';
+        if (!kl) h += '<div class="bos">Kampanya listesi henüz gelmedi. Bilgisayardaki eklenti 9.47 ya da üstü olmalı; liste 5 dakikada bir okunur.</div>';
+        else if (!kl.length) h += '<div class="bos">Sitede kampanya yok.</div>';
+        (kl || []).forEach((x) => {
+          const kom = S.komutlar.find((k) => k.tur === 'kampanya' && String(k.ilan_id) === String(x.id) && k.durum === 'bekliyor');
+          const aktif = x.durum === 'Aktif';
+          h += '<div class="hsil-satir kamp-satir">' + (/^\/static\//.test(x.gorsel || '') ? '<img class="kamp-gorsel" src="' + ADMIN + esc(x.gorsel.slice(1)) + '" alt="" loading="lazy">' : '') +
+            '<div class="ad">' + esc(x.kupon) + ' <span class="rozet ' + (aktif ? 'r-ok' : 'r-gri') + '">' + (aktif ? 'Aktif' : 'Pasif') + '</span>' +
+            '<small>' + esc(x.isletme) + ' · %' + esc(x.yuzde) + ' indirim · ' + esc(x.kullanim || '0') + ' kullanım' + (x.gorsel ? '' : ' · görsel yok') + '</small></div>' +
+            (kom ? '<span class="rozet r-gri">işleniyor…</span>'
+              : '<div class="ikili"><button class="btn' + (aktif ? '' : ' yesil') + '" data-kpd="' + esc(x.id) + '">' + (aktif ? 'Pasif yap' : 'Aktif yap') + '</button>' +
+                '<button class="btn" data-kpe="' + esc(x.id) + '">Düzenle</button></div>') + '</div>';
+        });
+        h += '<button class="btn yesil" id="kampYeni" style="margin-top:12px"' + (yeniBek ? ' disabled' : '') + '>' + (yeniBek ? 'Yeni kampanya ekleniyor…' : '+ Yeni kampanya') + '</button>' +
+          '<p class="alt" style="margin-top:8px">Değişikliği açık bilgisayardaki eklenti siteye yazar.</p></div>';
+      }
+    }
     if (!destek.length) h += '<div class="kart">' + maskotBos('yolunda', 'Cevap bekleyen destek talebi yok') + '</div>';
     if (destek.length) {
       h += '<div class="kart" id="destekKart"><h2>Destek talepleri <span>' + destek.length + ' cevap bekliyor</span></h2>';
@@ -623,6 +647,19 @@
     }
     if ($('dbilAc')) $('dbilAc').onclick = () => { S.dbil = !S.dbil; ciz(); };
     if ($('hsilAc')) $('hsilAc').onclick = () => { S.hsil = !S.hsil; ciz(); };
+    if ($('kampAc')) $('kampAc').onclick = () => { S.kamp = !S.kamp; ciz(); };
+    if ($('kampYeni')) $('kampYeni').onclick = () => kampanyaForm(null);
+    const kampBul = (id) => ((S.durum && S.durum.kampanyalar) || []).find((x) => String(x.id) === String(id));
+    document.querySelectorAll('[data-kpe]').forEach((b) => { b.onclick = () => kampanyaForm(kampBul(b.dataset.kpe)); });
+    document.querySelectorAll('[data-kpd]').forEach((b) => {
+      b.onclick = () => {
+        const x = kampBul(b.dataset.kpd);
+        if (!x) return;
+        const yeni = x.durum === 'Aktif' ? 'Pasif' : 'Aktif';
+        if (!confirm(x.kupon + ' kampanyası ' + (yeni === 'Aktif' ? 'aktif yapılsın mı? Müşteriler kodu kullanabilecek.' : 'pasif yapılsın mı? Kod artık kullanılamayacak.'))) return;
+        komutGonder({ tur: 'kampanya', ilan_tipi: 'durum', ilan_id: String(x.id), metin: JSON.stringify({ durum: yeni }) }, b, x.kupon);
+      };
+    });
     // Özet'teki "hesap silme talebi bekliyor" satırı Destek'te listeyi açık getirir
     document.querySelectorAll('a.satir.yap[data-sekme="destek"]').forEach((a) => { if (/hesap silme/.test(a.textContent)) a.addEventListener('click', () => { S.hsil = true; }, true); });
     document.querySelectorAll('[data-hk]').forEach((b) => {
@@ -727,6 +764,61 @@
     p.onclick = (e) => { if (e.target === p) p.remove(); };
     $('detayKapat').onclick = () => p.remove();
     return p;
+  }
+  // Kampanya ekle / düzenle penceresi. Görsel telefonda 600x200'e kırpılıp JPEG olarak komutla gider (site 600x200 ister).
+  function kampanyaForm(x) {
+    const yeni = !x;
+    const v = x || { isletme: '', yuzde: '', kupon: '', durum: 'Aktif', aciklama: '' };
+    const p = pencere('<h3>' + (yeni ? 'Yeni kampanya' : 'Kampanyayı düzenle') + '</h3>' + (yeni ? '' : '<div class="alt">#' + esc(v.id) + ' · ' + esc(v.kullanim || '0') + ' kullanım</div>') +
+      '<label class="ky-et" for="kpI">İşletme / kampanya adı</label><input id="kpI" class="ky-alan" maxlength="255" value="' + esc(v.isletme) + '">' +
+      '<div class="ikili"><div><label class="ky-et" for="kpK">Kupon kodu</label><input id="kpK" class="ky-alan" maxlength="100" autocapitalize="characters" value="' + esc(v.kupon) + '"></div>' +
+      '<div><label class="ky-et" for="kpY">İndirim %</label><input id="kpY" class="ky-alan" type="number" inputmode="numeric" min="1" max="100" value="' + esc(v.yuzde) + '"></div></div>' +
+      '<label class="ky-et">Durum</label><div class="ky-cipler" id="kpD">' + ['Aktif', 'Pasif'].map((d) => '<button type="button" class="ky-cip" data-kd="' + d + '" aria-pressed="' + (v.durum === d) + '">' + d + '</button>').join('') + '</div>' +
+      '<label class="ky-et" for="kpA">Açıklama</label><textarea id="kpA" class="ky-alan" maxlength="5000" rows="3">' + esc(v.aciklama || '') + '</textarea>' +
+      '<label class="ky-et" for="kpR">Görsel' + (yeni ? '' : ' (değiştirmek için seç)') + '</label><input id="kpR" type="file" accept="image/png,image/jpeg,image/webp">' +
+      '<canvas id="kpC" width="600" height="200" hidden style="width:100%;border-radius:10px;margin-top:8px"></canvas><small class="alt" id="kpRn"></small>' +
+      (!yeni && /^\/static\//.test(v.gorsel || '') ? '<img id="kpEski" src="' + ADMIN + esc(v.gorsel.slice(1)) + '" alt="Şu anki görsel" style="width:100%;border-radius:10px;margin-top:8px">' : '') +
+      '<button class="btn yesil" id="kpKaydet" style="margin-top:12px">' + (yeni ? 'Kampanyayı ekle' : 'Değişiklikleri kaydet') + '</button>');
+    let durum = v.durum, resim = '';
+    p.querySelector('#kpD').onclick = (e) => {
+      const b = e.target.closest('[data-kd]');
+      if (!b) return;
+      durum = b.dataset.kd;
+      p.querySelectorAll('#kpD [data-kd]').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    };
+    p.querySelector('#kpR').onchange = async (e) => {
+      const f = e.target.files[0], c = p.querySelector('#kpC'), n = p.querySelector('#kpRn');
+      resim = '';
+      if (!f) { c.hidden = true; n.textContent = ''; return; }
+      try {
+        const img = new Image();
+        img.src = URL.createObjectURL(f);
+        await img.decode();
+        // 3:1 orta kırpma
+        const o = img.naturalWidth / img.naturalHeight, sw = o > 3 ? img.naturalHeight * 3 : img.naturalWidth, sh = o > 3 ? img.naturalHeight : img.naturalWidth / 3;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, 600, 200);
+        ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, 0, 0, 600, 200);
+        URL.revokeObjectURL(img.src);
+        resim = c.toDataURL('image/jpeg', 0.9);
+        c.hidden = false;
+        if (p.querySelector('#kpEski')) p.querySelector('#kpEski').hidden = true;
+        n.textContent = Math.abs(o - 3) > 0.05 ? 'Görsel 600×200 değildi; kenarları kırpıldı. Önizleme yukarıda.' : 'Görsel hazır (600×200).';
+      } catch (er) { n.textContent = 'Bu görsel açılamadı, başka bir dosya seçin.'; c.hidden = true; }
+    };
+    p.querySelector('#kpKaydet').onclick = (e) => {
+      const isletme = p.querySelector('#kpI').value.trim(), kupon = p.querySelector('#kpK').value.trim(), yuzde = p.querySelector('#kpY').value.trim();
+      const aciklama = p.querySelector('#kpA').value.trim();
+      if (!isletme || !kupon) { bildir('İşletme adı ve kupon kodu boş olamaz.'); return; }
+      if (!/^\d{1,3}$/.test(yuzde) || +yuzde < 1 || +yuzde > 100) { bildir('İndirim 1 ile 100 arasında olmalı.'); return; }
+      if (/\s/.test(kupon)) { bildir('Kupon kodunda boşluk olmasın.'); return; }
+      const k = { isletme_adi: isletme, yuzde: yuzde, kupon: kupon, durum: durum, aciklama: !yeni && aciklama === String(v.aciklama || '').trim() ? null : aciklama };   // null: açıklama değişmedi, sitedeki tam metin korunur
+      if (resim) k.resim = resim;
+      if (!confirm((yeni ? kupon + ' kampanyası eklensin mi?' : kupon + ' kampanyasındaki değişiklikler kaydedilsin mi?') + '\n\n%' + yuzde + ' indirim · ' + durum)) return;
+      komutGonder({ tur: 'kampanya', ilan_tipi: yeni ? 'ekle' : 'guncelle', ilan_id: yeni ? null : String(v.id), metin: JSON.stringify(k) }, e.target, kupon);
+      p.remove();
+    };
   }
   function bilgi(ad, deger) { return deger ? '<div class="kom"><span style="color:var(--soluk)">' + esc(ad) + ':</span> <b>' + deger + '</b></div>' : ''; }
   function talepDetay(t, musait) {
@@ -2123,7 +2215,7 @@
     const { error } = await S.db.from('komutlar').insert(kayit);
     // 23505: komut_tek dizini (aynı işe ikinci bekleyen komut)
     if (error) { bildir(error.code === '23505' ? 'Bu iş için zaten bekleyen bir komut var' : 'Gönderilemedi: ' + error.message); if (btn) btn.disabled = false; return; }
-    bildir(k.tur === 'ata' ? ad + ' için atama gönderildi, bilgisayar yapıyor…' : k.tur === 'bildirim' ? ad + ' için bildirim sıraya alındı, bilgisayar gönderiyor…' : k.tur === 'destek_cevap' ? ad + ' için cevap gönderiliyor…' : k.tur === 'hesap_karar' ? ad + ': ' + (k.metin === 'pasife_al' ? 'hesap pasife alınıyor' : 'talep reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'ehliyet_karar' ? ad + ': ehliyet ' + (k.metin === 'onayla' ? 'onaylanıyor' : 'reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'sos_durum' ? ad + ': "' + k.metin + '" gönderildi, bilgisayar yapıyor…' : k.tur === 'gordum' ? 'Alarm susturuluyor…' : 'Ekibe bildirildi');
+    bildir(k.tur === 'ata' ? ad + ' için atama gönderildi, bilgisayar yapıyor…' : k.tur === 'bildirim' ? ad + ' için bildirim sıraya alındı, bilgisayar gönderiyor…' : k.tur === 'destek_cevap' ? ad + ' için cevap gönderiliyor…' : k.tur === 'hesap_karar' ? ad + ': ' + (k.metin === 'pasife_al' ? 'hesap pasife alınıyor' : 'talep reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'ehliyet_karar' ? ad + ': ehliyet ' + (k.metin === 'onayla' ? 'onaylanıyor' : 'reddediliyor') + ', bilgisayar yapıyor…' : k.tur === 'kampanya' ? ad + ': kampanya isteği gönderildi, bilgisayar siteye yazıyor…' : k.tur === 'sos_durum' ? ad + ': "' + k.metin + '" gönderildi, bilgisayar yapıyor…' : k.tur === 'gordum' ? 'Alarm susturuluyor…' : 'Ekibe bildirildi');
     if (Date.now() - S.guncelleme > C.bayatSn * 1000) bildir('Uyarı: şu an veri gelmiyor, işlemi yapacak açık bilgisayar olmayabilir.');
     komutlariYukle();
   }
@@ -2219,6 +2311,11 @@
         { id: 4, ad: 'Emre C.', durum: 'Çevrimdışı', cevrimici: false }
       ],
       odemeler: { rozet: 1, iban: [{ ref: 'SB-48213', tutar: '1.850 TL', yas_dk: 12 }] },
+      kampanyalar: [
+        { id: '7', isletme: 'Hoş Geldin 2027', kupon: 'MEMNUNOLDUK', yuzde: '20', kullanim: '0', durum: 'Aktif', aciklama: 'Yeni yıla özel indirim', gorsel: '', tarih: '22.12.2026' },
+        { id: '3', isletme: 'Hoş Geldin', kupon: 'HOSGELDIN25', yuzde: '25', kullanim: '3', durum: 'Aktif', aciklama: '', gorsel: '', tarih: '01.12.2026' },
+        { id: '1', isletme: 'Deneme', kupon: 'TEST20', yuzde: '20', kullanim: '0', durum: 'Pasif', aciklama: '', gorsel: '', tarih: '20.11.2026' }
+      ],
       hesap_silme: [
         { no: '6', ad: 'Örnek Üye', uye_no: '85', tel: '5550000085', eposta: 'ornek.uye@example.com', tarih: '21.11.2026 10:14', hesap: 'Aktif' },
         { no: '5', ad: 'Deneme Kişi', uye_no: '169', tel: '5550000169', eposta: 'deneme@example.com', tarih: '19.11.2026 13:22', hesap: 'Aktif' }
