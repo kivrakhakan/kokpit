@@ -1982,7 +1982,17 @@
     { ad: 'Seni bekleyenler', hedef: 'musteri', zaman: 'Pazar 19:00', baslik: 'Evde seni bekleyenler var ❤️', mesaj: 'Bir kadeh bile dikkati dağıtır. İçtiysen direksiyona geçme, Şoför Bey\'i çağır; sağ salim evde ol.' },
     { ad: 'Yılbaşı', hedef: 'musteri', zaman: '31 Aralık 18:00', baslik: 'Yılbaşı gecesi direksiyon bizde 🎄', mesaj: 'Yeni yıla güvenle gir. Gece dönüşün için şoförünü şimdiden ayırt; MEMNUNOLDUK koduyla %20 indirim seni bekliyor.' },
     { ad: 'Şoför: hafta sonu', hedef: 'sofor', zaman: 'Cuma 17:00', baslik: 'Hafta sonu yoğunluğu geliyor 🚗', mesaj: 'Cuma ve cumartesi gecesi talepler artıyor. Uygulamayı açık tut, çevrimiçi ol, daha çok iş al.' },
-    { ad: 'Şoför: teşekkür', hedef: 'sofor', zaman: 'Pazar 20:00', baslik: 'Emeğin için teşekkürler 🙏', mesaj: 'Bu hafta da misafirlerimizi güvenle evlerine ulaştırdın. Şoför Bey ailesi olarak teşekkür ederiz.' }
+    { ad: 'Şoför: teşekkür', hedef: 'sofor', zaman: 'Pazar 20:00', baslik: 'Emeğin için teşekkürler 🙏', mesaj: 'Bu hafta da misafirlerimizi güvenle evlerine ulaştırdın. Şoför Bey ailesi olarak teşekkür ederiz.' },
+    { ad: 'Yorgunsun', hedef: 'musteri', zaman: 'Hafta içi 22:00', baslik: 'Göz kapakların ağır mı? 😴', mesaj: 'Uzun bir günün ardından yorgunken direksiyona geçme. Şoför Bey gelsin, sen arka koltukta dinlen.' },
+    { ad: 'İş yemeği', hedef: 'musteri', zaman: 'Çarşamba 19:30', baslik: 'İş yemeği uzadı mı? 🍽️', mesaj: 'Toplantı sofraya taşındıysa dönüşü dert etme. Şoför Bey aracınla seni evine ya da oteline bırakır.' },
+    { ad: 'Doğum günü', hedef: 'musteri', zaman: 'Cumartesi 18:00', baslik: 'Pastayı sen kes, gerisini bize bırak 🎂', mesaj: 'Doğum günü kutlamasında doyasıya eğlen; eve dönüşte aracını Şoför Bey kullanır.' },
+    { ad: 'Yağmurlu gece', hedef: 'musteri', zaman: 'Yağmurlu akşamlar 20:00', baslik: 'Yağmur, gece, bir de kadeh… ☔', mesaj: 'Kaygan yolda gece sürüşü zaten zor. İçtiysen hiç deneme; Şoför Bey kapına gelsin.' },
+    { ad: 'Arkadaş grubu', hedef: 'musteri', zaman: 'Cuma 20:00', baslik: 'Bu gece grubun şoförü sen olma 🙌', mesaj: 'Herkes eğlenirken birinin kenarda kalmasına gerek yok. Şoför Bey çağır, bütün grup gönül rahatlığıyla kutlasın.' },
+    { ad: 'Doktor dedi ki', hedef: 'musteri', zaman: 'Hafta içi 10:00', baslik: 'Doktor "bugün araç kullanma" mı dedi? 🏥', mesaj: 'Diş, göz ya da küçük bir işlemden sonra direksiyona geçmek riskli. Şoför Bey aracınla seni evine götürür.' },
+    { ad: 'Konser', hedef: 'musteri', zaman: 'Cumartesi 18:00', baslik: 'Konser çıkışında direksiyon derdi yok 🎶', mesaj: 'Şarkılara eşlik et, sesin kısılsın. Çıkışta aracını Şoför Bey alır, seni evine bırakır.' },
+    { ad: 'Görüşün', hedef: 'musteri', zaman: 'Pazartesi 12:00', baslik: 'Bizi nasıl buldun? ⭐', mesaj: 'Görüşlerin bizim için değerli. Bir önerin ya da şikâyetin varsa uygulamadaki destek bölümünden bize yaz.' },
+    { ad: 'Şoför: güvenli sürüş', hedef: 'sofor', zaman: 'Pazartesi 09:00', baslik: 'Yavaş git, güvenle var 🛣️', mesaj: 'Misafirimizin aracı ve canı sana emanet. Hız sınırlarına uy, acele etme; güvenli sürüş en iyi referanstır.' },
+    { ad: 'Şoför: belgeler', hedef: 'sofor', zaman: 'Her ayın 1\'i 10:00', baslik: 'Belgelerin güncel mi? 📄', mesaj: 'Ehliyetinin ve belgelerinin süresini kontrol et. Yenilenmesi gerekenleri uygulamadan yükle, iş almaya ara verme.' }
   ];
   function kayitKur() {
     if (KY.el) return KY.el;
