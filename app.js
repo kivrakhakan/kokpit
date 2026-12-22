@@ -79,6 +79,14 @@
     if (yasDk >= e.soft) return ['uyari', 'UYARI', 'var(--sari)'];
     return ['ok', 'yeni', 'var(--yesil)'];
   }
+  // Mahalle/semt ve sokakla: "Davutlar, 09430 Kuşadası/Aydın, Türkiye" → "Davutlar, Kuşadası". Adreste ilçeden fazlası yoksa yalnız ilçe.
+  function yerDetay(y) {
+    if (!y || !y.adres) return yerYaz(y);
+    const ilce = y.ilce || '', il = y.il || '', genel = [ilce, il, ilce + '/' + il, 'Türkiye', 'Turkey'].map(kucukTr);
+    const p = String(y.adres).split(',').map((x) => x.trim().replace(/^[2-9CFGHJMPQRVWX]{4,8}\+[2-9CFGHJMPQRVWX]{2,3}\s*/, ''))   // baştaki Google konum kodu (V7X5+8Q)
+      .filter((x) => x && !/^\d{5}(\s|$)/.test(x) && !genel.includes(kucukTr(x)));
+    return p.length ? p.concat(ilce || []).join(', ') : yerYaz(y);
+  }
   function yerYaz(y) {
     if (!y) return '?';
     return y.ilce || y.il || y.adres || '?';
@@ -340,6 +348,19 @@
         (y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') + ik(y[0]) + '<div class="ad">' + esc(y[1]) + '</div><span class="ok">›</span></a>').join('') + '</div>';
     }
 
+    // İleri rezervasyonlar Özet'te de görünür (kullanıcı, 2026-12-22): en yakın 3; dokununca Operasyon (atama orada)
+    const rz = (Array.isArray(d.rezervasyonlar) ? d.rezervasyonlar : []).slice().sort((a, b) => (a.zaman || 9e15) - (b.zaman || 9e15));
+    const atanmamis = rz.filter((r) => !r.sofor_id).length;
+    const rzBaslik = '<div class="kart"><h2>İleri rezervasyonlar <span>' + rz.length + (atanmamis ? ' · ' + atanmamis + ' atanmamış' : '') + '</span></h2>';
+    const rzGun = (r) => (r.zaman ? new Date(r.zaman).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', weekday: 'short', timeZone: 'Europe/Istanbul' }) + ' ' + trSaat(r.zaman) : '-');
+    const rzYol = (r) => esc(yerDetay(r.nereden)) + ' → ' + esc(yerDetay(r.nereye));
+    const rzAcil = (r) => !r.sofor_id && r.zaman && r.zaman - now < 2 * 3600000;
+    if (rz.length) {
+      h += rzBaslik + rz.slice(0, 3).map((r) => '<a class="satir yap" href="#" data-sekme="talep"><div class="ad">' + esc(rzGun(r)) + '<small>' + rzYol(r) + '</small><small>' + esc([r.musteri, r.tutar ? r.tutar + ' TL' : '', r.odeme, r.sofor_id ? 'Şoför: ' + (r.sofor || '#' + r.sofor_id) : ''].filter(Boolean).join(' · ')) + '</small></div>' +
+        (r.sofor_id ? '<span class="rozet r-ok">atandı</span>' : '<span class="rozet ' + (rzAcil(r) ? 'r-acil' : 'r-uyari') + '">atanmamış</span>') + '</a>').join('') +
+        (rz.length > 3 ? '<a class="satir yap" href="#" data-sekme="talep"><div class="ad">' + (rz.length - 3) + ' rezervasyon daha</div><span class="ok">›</span></a>' : '') + '</div>';
+    }
+
     h += yenilikH;
     // 2026-11-22: "Aktif şoförler" Özet'ten kaldırıldı (kullanıcı: Özet ile Operasyon aynı); şoför listesi yalnız Operasyon'da
 
@@ -385,19 +406,14 @@
       h += '</div>';
     }
     if (Array.isArray(d.rezervasyonlar)) {
-      const rz = d.rezervasyonlar.slice().sort((a, b) => (a.zaman || 9e15) - (b.zaman || 9e15));
-      const atanmamis = rz.filter((r) => !r.sofor_id).length;
-      h += '<div class="kart"><h2>İleri rezervasyonlar <span>' + rz.length + (atanmamis ? ' · ' + atanmamis + ' atanmamış' : '') + '</span></h2>';
+      h += rzBaslik;
       if (!rz.length) h += '<div class="bos">İleri rezervasyon yok.</div>';
       rz.forEach((r) => {
-        const kalan = r.zaman ? r.zaman - now : null;
-        const gun = r.zaman ? new Date(r.zaman).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', weekday: 'short' }) + ' ' + trSaat(r.zaman) : '-';
-        const acil = !r.sofor_id && kalan !== null && kalan < 2 * 3600000;
-        h += '<div class="satir"><div class="ad">' + esc(gun) + ' · ' + guz(r) +
-          '<small>#' + esc(r.id) + ' · Müşteri: ' + esc(r.musteri || '-') + (r.tutar ? ' · ' + esc(r.tutar) + ' TL' : '') + (r.sofor_id ? ' · Şoför: ' + esc(r.sofor || '#' + r.sofor_id) : '') + '</small></div>' +
+        h += '<div class="satir"><div class="ad">' + esc(rzGun(r)) + ' · ' + rzYol(r) +
+          '<small>#' + esc(r.id) + ' · Müşteri: ' + esc(r.musteri || '-') + (r.tutar ? ' · ' + esc(r.tutar) + ' TL' : '') + (r.odeme ? ' · ' + esc(r.odeme) : '') + (r.sofor_id ? ' · Şoför: ' + esc(r.sofor || '#' + r.sofor_id) : '') + '</small></div>' +
           (r.sofor_id ? '<span class="rozet r-ok">atandı</span>' :
             S.komutlar.find((k) => k.tur === 'ata' && k.ilan_tipi === 'rezervasyon' && String(k.ilan_id) === String(r.id) && k.durum === 'bekliyor') ? '<span class="rozet r-gri">atanıyor…</span>' :
-            '<span class="rozet ' + (acil ? 'r-acil' : 'r-uyari') + '">atanmamış</span><button class="atabtn" data-rata="' + esc(r.id) + '">Şoför ata</button>') + '</div>';
+            '<span class="rozet ' + (rzAcil(r) ? 'r-acil' : 'r-uyari') + '">atanmamış</span><button class="atabtn" data-rata="' + esc(r.id) + '">Şoför ata</button>') + '</div>';
       });
       h += '</div>';
     }
@@ -2374,8 +2390,8 @@
       sos: [{ id: 12, is_id: 345, durum: 'Aktif', zaman: n - 4 * dk, bildiren: 'Ayşe K.', bildiren_tel: '+905550000009', kullanici_tipi: 'Üye', musteri: 'Ayşe K.', musteri_tel: '+905550000009', sofor: 'Ali K.', sofor_tel: '+905550000002', neden: 'Araç arızalandı', enlem: 37.9, boylam: 27.3 }],
       isler: [{ id: 345, durum: 'Yolculukta', musteri: 'Ayşe K.', musteri_tel: '+905550000009', sofor: 'Ali K.', sofor_tel: '+905550000002', sofor_id: 2, tutar: '950', nereden: { ilce: 'Kuşadası', il: 'Aydın' }, nereye: { ilce: 'Selçuk', il: 'İzmir' } }],
       rezervasyonlar: [
-        { id: 77, zaman: n + 90 * dk, musteri: 'Can T.', sofor_id: null, sofor: '', tutar: '1200', nereden: { ilce: 'Didim' }, nereye: { ilce: 'Bodrum' } },
-        { id: 78, zaman: n + 26 * 60 * dk, musteri: 'Ece D.', sofor_id: 1, sofor: 'Mehmet Y.', tutar: '800', nereden: { ilce: 'Kuşadası' }, nereye: { ilce: 'Söke' } }
+        { id: 77, zaman: n + 90 * dk, musteri: 'Can T.', sofor_id: null, sofor: '', tutar: '1200', odeme: 'Nakit', nereden: { ilce: 'Kuşadası', il: 'Aydın', adres: 'Kuşadası, Aydın, Türkiye' }, nereye: { ilce: 'Kuşadası', il: 'Aydın', adres: 'Davutlar, 09430 Kuşadası/Aydın, Türkiye' } },
+        { id: 78, zaman: n + 26 * 60 * dk, musteri: 'Ece D.', sofor_id: 1, sofor: 'Mehmet Y.', tutar: '800', odeme: 'Kredi Kartı', nereden: { ilce: 'Kuşadası' }, nereye: { ilce: 'Söke' } }
       ],
       talepler: [
         { tip: 'anlik', id: 153, olusma: n - 11 * dk, nereden: { ilce: 'Kuşadası', il: 'Aydın', enlem: 37.8575, boylam: 27.261 }, nereye: { ilce: 'Adnan Menderes Havalimanı', il: 'İzmir' }, tutar: '1.850' },
