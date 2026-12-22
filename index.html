@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ŞB Kokpit">
+<!-- Yalnız bu adreslerden kod/veri. Aşağıdaki satır içi script değişirse sha256 da değişmeli (panel-testi.mjs denetler). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WM7Pg4f/DvzGaKSwaiCefJ1Os8GsGkBUM77V+pT4XwI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://yajzvvvygskkhbvxghrc.supabase.co https://soforbey.com https://*.tile.openstreetmap.org; media-src 'self' blob: https://yajzvvvygskkhbvxghrc.supabase.co; connect-src 'self' https://yajzvvvygskkhbvxghrc.supabase.co wss://yajzvvvygskkhbvxghrc.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikon-192.png">
 <link rel="apple-touch-icon" href="ikon-180.png">
@@ -358,7 +360,8 @@ svg.ik{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:.3em;fill:no
 .altmenu button.on .am-ik{background:var(--yesil);color:#fff;box-shadow:0 3px 0 var(--yol);transform:translateY(-3px)}
 .am-ik em{top:0;right:-2px;border:2px solid var(--menu)}
 input,textarea{background:var(--kart);border-color:var(--cizgi)}
-.kart.yenilik{position:relative;z-index:1;border:2px solid var(--yesil)}
+.kart.yenilik{padding:4px 14px}.yenilik .btn{margin-bottom:10px}
+.gr-sira{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px}.gr-sira span{flex:0 0 38%;overflow-wrap:anywhere}.gr-sira i{flex:1;height:8px;border-radius:4px;background:var(--cizgi);overflow:hidden}.gr-sira u{display:block;height:100%;border-radius:4px;background:var(--yesil)}.gr-sira b{min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
 .yenilik ul{margin:4px 0 14px;padding:0;list-style:none}
 .yenilik li{position:relative;padding:7px 0 7px 18px;border-top:1px solid var(--cizgi);font-size:14px;line-height:1.45;color:var(--soluk)}
 .yenilik li:first-child{border-top:0}
@@ -390,6 +393,9 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 <symbol id="i-tamam" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 <symbol id="i-belge" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12.5h6M9 16h6"/></symbol>
 <symbol id="i-sosyal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-duyuru" viewBox="0 0 24 24"><path d="M4 10v4l3.5.5v-5zM7.5 9.5L18 5v14L7.500 14.5M9.500 15.300l1 4.200H13l-.8-3.200M21 10.500v3"/></symbol>
+<symbol id="i-kupon" viewBox="0 0 24 24"><path d="M3.500 7h17v3.200a1.800 1.800 0 0 0 0 3.600V17h-17v-3.200a1.800 1.800 0 0 0 0-3.600zM14 9.500v1M14 13.500v1"/></symbol>
+<symbol id="i-kapat" viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol>
 <symbol id="i-ofis" viewBox="0 0 24 24"><path d="M4 20.5V6l8-3 8 3v14.5M2.5 20.5h19M8.5 9h1M14.5 9h1M8.5 13h1M14.5 13h1M10.5 20.5v-3.5h3v3.5"/></symbol>
 </defs></svg>
 <div id="uygulama" class="kap"></div>
@@ -451,8 +457,8 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 <script src="kutuphane/dayjs-1.11.23.min.js"></script>
 <script src="kutuphane/dayjs-1.11.23-relativeTime.js"></script>
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
-<script src="kutuphane/supabase-js-2.45.4.js"></script>
+<script src="kutuphane/supabase-js-2.121.0.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261222sablon2"></script>
+<script src="app.js?v=20261222guv"></script>
 </body>
 </html>
