@@ -204,6 +204,8 @@
     if (soYaziyor()) { SO.bekleyen = true; return; }   // metin yazılırken yeniden çizim telefonda klavyeyi kapatıyordu; yazı bitince çizilir
     if (ofYaziyor()) { OF.bekleyen = true; return; }   // Ofis görev kutusu için de aynısı
     sesKontrol();
+    v2Dugme();
+    if (S.v2) { S.v2(); return; }   // Kokpit v2 açıkken ekranı o çizer; veri, ses ve komutlar burada kalır
     const d = S.durum || {};
     const now = Date.now();
     const es = d.esikler || {}, e = { soft: +es.soft || 3, alarm: +es.alarm || 5, acil: +es.acil || 10 };   // buluttan gelir, HTML'e basılır: yalnız sayı
@@ -1353,9 +1355,11 @@
     ['karne', 'Rapor', 'Günlük ve haftalık rapor, grafikler. Haftalık raporu PDF olarak indirebilirsin.']
   ];
   async function turBaslat() {
+    if (S.v2 || S.v2Aciliyor) return;   // tur eski ekranı anlatır
     try {
       await Promise.all([yukle('driver-1.10.2.css'), yukle('driver-1.10.2.iife.js')]);
     } catch (e) { bildir('Tanıtım açılamadı: ' + e.message); return; }
+    if (S.v2 || S.v2Aciliyor) return;
     if (!$('tur-stil')) {   // turun görünüşü panelin renk ve yazısına uyar
       const st = document.createElement('style');
       st.id = 'tur-stil';
@@ -2450,6 +2454,50 @@
     setInterval(ciz, 15000);
   }
 
+  /* ---------------- Kokpit v2 (2026-12-23): sağ alttaki düğme ----------------
+     v2 ayrı dosyalarda (v2/). Girişi, canlı veriyi ve komutları buradan alır; açılmazsa bu panel aynen kalır. */
+  const KOPRU = () => ({
+    S, C, DEMO, ADMIN, LOGO, ALAN_BITIS, PANEL_V, SES, KY,
+    esc, ik, maskot, km, kmYaz, once, sure, trSaat, sayiMi, yerYaz, yerDetay, seviye, bildir, harita, gunYaz,
+    komutGonder, tikle, yanitOner, kimlik, destekAnahtar, gunlukRapor, cihazKarti, karneBagla, kampanyaForm, cikisYap, bildirimAc, ekipYukle, sesKontrol, soTakipAcik,
+    kayitEl: () => { const el = kayitKur(); if (KY.bk) el.appendChild(KY.bk); return el; },
+    sosyalEl: () => { soKur(); soTakipCiz(); return SO.el; },
+    ofisEl: () => { ofKur(); return OF.el; },
+    ciz, kapat: () => { S.v2 = null; v2Hatirla(null); ciz(); }
+  });
+  const v2Hatirla = (v) => { try { if (v) localStorage.setItem('sb_v2', v); else localStorage.removeItem('sb_v2'); } catch (e) { /* önemsiz */ } };
+  async function v2Ac() {
+    const b = $('v2Dugme');
+    if (S.v2 || S.v2Aciliyor || S.turAcik) return;
+    S.v2Aciliyor = true;
+    if (b) b.classList.add('yukleniyor');
+    v2Hatirla('deneniyor');   // açılırken sayfa çökerse bir sonraki girişte kendiliğinden açılmaz
+    try {
+      const m = await import('./v2/v2.js?v=1');
+      await m.ac(KOPRU());
+      v2Hatirla('acik');
+    } catch (e) {
+      S.v2 = null; v2Hatirla(null);
+      hataYakala('v2 açılmadı: ' + (e && e.message || e), 'v2');
+      bildir('Kokpit v2 açılamadı. Bu Kokpit çalışmaya devam ediyor.');
+      ciz();
+    }
+    S.v2Aciliyor = false;
+    if (b) b.classList.remove('yukleniyor');
+  }
+  function v2Dugme() {
+    if (C.uygulama || !S.ekip || S.v2Hazir) return;   // uygulama içi yedek kopyada v2 dosyaları yok
+    S.v2Hazir = true;
+    const b = document.createElement('button');
+    b.id = 'v2Dugme'; b.type = 'button'; b.textContent = 'v2';
+    b.setAttribute('aria-label', 'Yeni Kokpit\'i (v2) aç');
+    b.onclick = v2Ac;
+    document.body.appendChild(b);
+    let son = null;
+    try { son = localStorage.getItem('sb_v2'); } catch (e) { /* önemsiz */ }
+    if (son === 'deneniyor') v2Hatirla(null);
+    if (son === 'acik' || /[?&]v2=1/.test(location.search)) setTimeout(v2Ac, 0);
+  }
   /* ---------------- açılış ---------------- */
   if (!C.uygulama && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   if (DEMO) { demo(); return; }
