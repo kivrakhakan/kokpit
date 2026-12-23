@@ -370,8 +370,8 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 .giris h1{font-size:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* Kokpit v2 düğmesi: sağ altta, alt menünün üstünde (yol levhası) */
-#v2Dugme{position:fixed;right:max(14px,calc(50vw - 330px));bottom:calc(92px + env(safe-area-inset-bottom));z-index:55;width:58px;height:58px;border-radius:14px;border:0;color:#fff;font:800 22px/1 "Barlow Semi Condensed",Barlow,system-ui,sans-serif;background:#00752d;box-shadow:inset 0 0 0 3px #00752d,inset 0 0 0 5px #fff,0 8px 20px -6px rgba(0,0,0,.5);transition:transform .18s}
-#v2Dugme:hover{transform:translateY(-3px)}#v2Dugme:active{transform:scale(.95)}#v2Dugme:focus-visible{outline:3px solid #ffc61a;outline-offset:3px}
+#v2Dugme{position:fixed;right:max(14px,calc(50vw - 330px));bottom:calc(92px + env(safe-area-inset-bottom));z-index:55;width:52px;height:46px;border-radius:6px;border:0;color:#fff;font:800 19px/1 "Barlow Semi Condensed",Barlow,system-ui,sans-serif;background:#007a30;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#v2Dugme:hover{filter:brightness(1.1)}#v2Dugme:focus-visible{outline:3px solid #ffc61a;outline-offset:3px}
 #v2Dugme.yukleniyor{animation:v2nefes .7s ease-in-out infinite alternate}@keyframes v2nefes{to{opacity:.45}}
 body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
 @media (prefers-reduced-motion:reduce){#v2Dugme,#v2Dugme.yukleniyor{transition:none;animation:none}}</style>
@@ -464,6 +464,6 @@ body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
 <script src="kutuphane/supabase-js-2.121.0.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261224v2"></script>
+<script src="app.js?v=20261224v2b"></script>
 </body>
 </html>
