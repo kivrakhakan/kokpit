@@ -328,7 +328,7 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
     secili = m.ad; const t = tur === 'talep' && (durum.talepler || []).find((q) => String(q.id) === String(id));
     guncelle(durum); Object.assign(HD, t && t.hedef ? sigdirKamera(rota(t.yer, t.hedef).p, HD) : { x: m.hx, z: m.hz, u: 13, e: .45 }); serbest = 1; clearTimeout(odakla.z); odakla.z = setTimeout(() => { serbest = 0; }, 40000); uyan(); return true;
   }
-  // Dokunma: sürükle = dön, tekerlek/iki parmak = yaklaş
+  // Dokunma: sürükle = dön, Ctrl+tekerlek/iki parmak = yaklaş (düz tekerlek listeyi kaydırır, v2.js)
   const prm = new Map(); let bas = null, kistir = 0, aktif = -9;
   const dokundu = () => { serbest = 1; aktif = zaman(); clearTimeout(odakla.z); odakla.z = setTimeout(() => { serbest = 0; yonel(); }, 45000); uyan(); };
   const olay = {
@@ -339,7 +339,7 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
       if (e.shiftKey || e.buttons === 2) { const s = HD.u * .0012, c = Math.cos(HD.a), q = Math.sin(HD.a); HD.x = kis(HD.x - (dx * c + dy * q) * s, -24, 26); HD.z = kis(HD.z + (dx * q - dy * c) * s, -42, 18); } else { HD.a -= dx * .0052; HD.e = kis(HD.e + dy * .004, .16, 1.35); } dokundu(); },
     pointerup(e) { prm.delete(e.pointerId); if (bas) { const m = bul(e); if (m) sec(m.tur, m.id); } bas = null; kistir = 0; },
     pointercancel(e) { prm.delete(e.pointerId); bas = null; },
-    wheel(e) { e.preventDefault(); HD.u = kis(HD.u * Math.exp(e.deltaY * .0011), 6, 70); dokundu(); },
+    wheel(e) { e.preventDefault(); if (!e.ctrlKey) return; HD.u = kis(HD.u * Math.exp(e.deltaY * .0011), 6, 70); dokundu(); },
     contextmenu(e) { e.preventDefault(); }
   };
   for (const k in olay) tuval.addEventListener(k, olay[k], { passive: false });
