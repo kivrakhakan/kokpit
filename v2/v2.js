@@ -16,7 +16,7 @@ export async function ac(K) {
   const telNo = (t) => String(t || '').replace(/[^\d+]/g, '');
 
   /* ---------- iskelet ---------- */
-  const stil = document.getElementById('v2stil') || await new Promise((tm, ret) => { const l = document.createElement('link'); l.id = 'v2stil'; l.rel = 'stylesheet'; l.href = new URL('v2.css?v=3', import.meta.url); l.onload = () => tm(l); l.onerror = () => { l.remove(); ret(new Error('v2.css yüklenemedi')); }; document.head.appendChild(l); });
+  const stil = document.getElementById('v2stil') || await new Promise((tm, ret) => { const l = document.createElement('link'); l.id = 'v2stil'; l.rel = 'stylesheet'; l.href = new URL('v2.css?v=4', import.meta.url); l.onload = () => tm(l); l.onerror = () => { l.remove(); ret(new Error('v2.css yüklenemedi')); }; document.head.appendChild(l); });
   if (!document.getElementById('v2yazi')) { const l = document.createElement('link'); l.id = 'v2yazi'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap'; document.head.appendChild(l); }
   void stil;
   const kok = document.createElement('div'); kok.className = 'v2'; kok.dataset.bolum = V.bolum;
@@ -160,7 +160,7 @@ export async function ac(K) {
 
   const A = {   // Diğer'in altındaki sayfalar
     hsil: (v) => [levha('beyaz', '<h2>Hesap silme talepleri</h2><p class="soluk">Onaylanan hesap silinmez, pasife alınır.</p>' + (v.hsil.length ? v.hsil.map((x) => '<div class="sat" style="flex-wrap:wrap"><span class="govde" style="flex-basis:100%"><b>' + esc(x.ad || 'Üye') + '</b><small>' + esc([x.tarih, x.eposta].filter(Boolean).join(', ')) + '</small></span>' + (bekleyen('hesap_karar', x.no) ? '<span class="et sari">işleniyor…</span>' : (x.tel ? ara('0' + String(x.tel).replace(/\D/g, ''), 'Ara', 'dg ufak ikinci') : '') + (yonetici() ? '<button class="dg ufak tehlike" data-is="hesap" data-id="' + esc(x.no) + '" data-d="pasife_al" data-ad="' + esc(x.ad || 'Üye') + '">Pasife al</button><button class="dg ufak ikinci" data-is="hesap" data-id="' + esc(x.no) + '" data-d="reddet" data-ad="' + esc(x.ad || 'Üye') + '">Reddet</button>' : '<small class="soluk">Kararı yönetici verir.</small>')) + '</div>').join('') : '<p>Bekleyen talep yok.</p>'))],
-    kampanya: (v) => [levha('beyaz', '<h2>Kampanyalar</h2>' + (!v.kamp ? '<p>Liste henüz gelmedi. Bilgisayardaki eklenti 5 dakikada bir okur.</p>' : v.kamp.map((x) => '<div class="sat" style="flex-wrap:wrap"><span class="govde"><b>' + esc(x.kupon) + '</b><small>' + esc(x.isletme) + ', %' + esc(x.yuzde) + ' indirim, ' + esc(x.kullanim || 0) + ' kullanım</small></span><span class="et ' + (x.durum === 'Aktif' ? 'yesil' : '') + '">' + esc(x.durum) + '</span>' + (bekleyen('kampanya', x.id) ? '<span class="et sari">işleniyor…</span>' : '<button class="dg ufak ikinci" data-is="kampdurum" data-id="' + esc(x.id) + '">' + (x.durum === 'Aktif' ? 'Pasif yap' : 'Aktif yap') + '</button><button class="dg ufak ikinci" data-is="kampduzenle" data-id="' + esc(x.id) + '">Düzenle</button>') + '</div>').join('')) + '<div class="dgler"><button class="dg" data-is="kampduzenle">Yeni kampanya</button></div>')],
+    kampanya: (v) => [levha('beyaz', '<h2>Kampanyalar</h2>' + (!v.kamp ? '<p>Liste gelmedi. İzleyen cihaz' + (v.d.merkez ? ' (' + esc(v.d.merkez) + ')' : \') + ' kampanyaları göndermiyor. Bilgisayarda Operasyon Merkezi\'ni aç, birkaç dakika içinde burada görünür.</p>' + site('admin/kampanyalar', 'kupon', 'Kampanyaları sitede aç') : v.kamp.map((x) => '<div class="sat" style="flex-wrap:wrap"><span class="govde"><b>' + esc(x.kupon) + '</b><small>' + esc(x.isletme) + ', %' + esc(x.yuzde) + ' indirim, ' + esc(x.kullanim || 0) + ' kullanım</small></span><span class="et ' + (x.durum === 'Aktif' ? 'yesil' : '') + '">' + esc(x.durum) + '</span>' + (bekleyen('kampanya', x.id) ? '<span class="et sari">işleniyor…</span>' : '<button class="dg ufak ikinci" data-is="kampdurum" data-id="' + esc(x.id) + '">' + (x.durum === 'Aktif' ? 'Pasif yap' : 'Aktif yap') + '</button><button class="dg ufak ikinci" data-is="kampduzenle" data-id="' + esc(x.id) + '">Düzenle</button>') + '</div>').join('')) + (v.kamp ? '<div class="dgler"><button class="dg" data-is="kampduzenle">Yeni kampanya</button></div>' : ''))],
     ekip: () => [levha('beyaz', '<h2>Ekip</h2><p class="soluk">Kokpit\'e kimler girebilir</p>' + (DEMO ? '<p>Demoda ekip listesi gösterilmez.</p>' : !S.ekipListe ? '<p>Yükleniyor…</p>' : S.ekipListe.map((x) => { const ben = String(x.email).toLowerCase() === String((S.kul && S.kul.email) || '').toLowerCase(); return '<div class="sat"><span class="govde"><b>' + esc(x.ad) + (ben ? ' (siz)' : '') + '</b><small>' + esc(x.email) + '</small><small>' + (x.rol === 'yonetici' ? 'Yönetici' : 'Üye') + ', ' + (x.bildirim || 0) + ' bildirim cihazı, ' + (x.cihaz || 0) + ' Android</small></span>' + (ben ? '' : '<button class="dg ufak ikinci" data-is="ekipcikar" data-e="' + esc(x.email) + '" data-ad="' + esc(x.ad) + '">Çıkar</button>') + '</div>'; }).join('') + '<div class="dgler"><button class="dg" data-is="ekipekle">Ekibe kişi ekle</button></div>'))],
     cihaz: () => ['<div class="eski">' + (K.cihazKarti() || '<div class="kart">Cihaz kaydı yok.</div>') + '</div>']
   };
@@ -222,7 +222,7 @@ export async function ac(K) {
   async function dunyaKur() {
     const dusuk = dar.matches || matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) <= 4;
     try {
-      const m = await import('./dunya.js?v=2'); V.dunyaya = m.dunyaya;
+      const m = await import('./dunya.js?v=3'); V.dunyaya = m.dunyaya;
       await Promise.race([Promise.all([document.fonts.load('800 40px Overpass', 'Şğ'), document.fonts.load('900 40px Overpass')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
       const d = await m.kur(tuval, { dusuk, azHareket, sec: (tur, id) => { if (tur === 'talep') { d.odakla(tur, id); talepAc(id); } else if (tur === 'sofor') { d.odakla(tur, id); soforAc(id); } else d.odakla(tur, id); } });
       if (V.kapandi) return; V.dunya = d;
@@ -332,6 +332,9 @@ export async function ac(K) {
   document.body.append(kok, pencere); document.body.classList.add('v2-acik'); document.body.classList.toggle('v2-az', azHareket); isikSaat();
   try { V.dur = localStorage.getItem('sb_v2_sade') === '1'; } catch (e) { /* önemsiz */ }
   S.v2 = () => ciz();
+  // Harita üstünde de liste kaysın: tekerlek listeye gider; telefonda harita boşluğu panonun parçasıdır, yana sürükleme ve dokunma haritaya iletilir
+  tuval.addEventListener('wheel', (e) => { if (!e.ctrlKey) pano.scrollTop += e.deltaY * (e.deltaMode ? 30 : 1); }, { passive: true });
+  pano.addEventListener('pointerdown', (e) => { if (e.target === pano && dar.matches) tuval.dispatchEvent(new PointerEvent('pointerdown', e)); });
   // Sosyal/Ofis içindeki düğmeler pencereyi değil panoyu başa sarsın
   direk.addEventListener('click', (e) => { if (dar.matches && e.target.closest('[data-hesap],[data-hesapcik],[data-gun],[data-gonderi],[data-geri]')) pano.scrollTop = 0; });
   new MutationObserver(() => cerceve()).observe(kok, { attributes: true, attributeFilter: ['data-genis'] });
