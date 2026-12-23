@@ -116,6 +116,7 @@ button.sat,a.sat{cursor:pointer}button.sat:hover .govde b,a.sat:hover .govde b{t
 .yolcizgi .rz:hover b{text-decoration:underline;text-underline-offset:3px}
 .yolcizgi .rz b{display:block;font-size:16px;font-weight:700;line-height:1.3}
 .yolcizgi .rz small{display:block;font-size:14px;line-height:1.35;color:var(--lsoluk)}
+.yolcizgi .rz small:last-child{color:var(--yesil);font-weight:700}
 .yolcizgi .rz.bos small:last-child{color:var(--turuncu);font-weight:700}
 .yolcizgi .rz .zam{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 
