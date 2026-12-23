@@ -244,21 +244,19 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
   const yuvar = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
   const sigdir = (x, s, en, boyut, kalin = 800) => { do x.font = kalin + ' ' + boyut + 'px ' + YAZI; while (x.measureText(s).width > en && (boyut -= 2) > 16); };
   const RENK = { ok: '#007a2f', uyari: '#c98500', alarm: '#d9530a', acil: '#cf1b2b' };
-  const talepLevha = (dk, sv, yerAd) => levha('t' + dk + sv + yerAd, 420, 400, (x) => {
-    x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 16; x.shadowOffsetY = 5; x.fillStyle = '#fff'; x.beginPath(); x.arc(210, 138, 124, 0, 7); x.fill(); x.shadowColor = 'transparent';
-    x.strokeStyle = RENK[sv]; x.lineWidth = 30; x.beginPath(); x.arc(210, 138, 104, 0, 7); x.stroke(); x.fillStyle = '#16181a'; sigdir(x, String(dk), 160, 122, 900); x.fillText(dk, 210, 134); x.font = '700 32px ' + YAZI; x.fillText('dk', 210, 198);
-    x.fillStyle = '#fff'; yuvar(x, 20, 282, 380, 92, 18); x.fill(); x.fillStyle = sv === 'acil' ? '#cf1b2b' : '#007a2f'; yuvar(x, 27, 289, 366, 78, 13); x.fill(); x.fillStyle = '#fff'; sigdir(x, yerAd, 336, 52); x.fillText(yerAd, 210, 332);
-  });
-  const soforLevha = (ad, renk, soluk) => levha('s' + ad + renk + soluk, 420, 104, (x) => {
-    x.globalAlpha = soluk ? .72 : 1; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 10; x.fillStyle = '#fff'; yuvar(x, 8, 8, 404, 88, 14); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = renk; yuvar(x, 8, 8, 62, 88, [14, 0, 0, 14]); x.fill(); x.strokeStyle = '#16181a'; x.lineWidth = 5; yuvar(x, 8, 8, 404, 88, 14); x.stroke();
-    x.fillStyle = '#fff'; x.font = '800 25px ' + YAZI; x.fillText('ŞB', 40, 72); x.fillStyle = '#16181a'; sigdir(x, ad, 312, 54); x.fillText(ad, 240, 56);
-  });
-  const sosLevha = () => levha('sos', 420, 400, (x) => { const sek = (r) => { x.beginPath(); for (let i = 0; i < 8; i++) x.lineTo(210 + r * Math.cos(Math.PI / 8 + i * Math.PI / 4), 200 + r * Math.sin(Math.PI / 8 + i * Math.PI / 4)); x.closePath(); }; x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 18; x.fillStyle = '#fff'; sek(196); x.fill(); x.shadowColor = 'transparent'; x.fillStyle = '#cf1b2b'; sek(178); x.fill(); x.fillStyle = '#fff'; x.font = '900 140px ' + YAZI; x.fillText('SOS', 210, 210); });
-  const koyLevha = (ad, n) => levha('k' + ad + n, 440, 220, (x) => { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 14; x.fillStyle = '#fff'; yuvar(x, 12, 12, 416, 196, 20); x.fill(); x.shadowColor = 'transparent'; x.strokeStyle = '#16181a'; x.lineWidth = 7; yuvar(x, 23, 23, 394, 174, 13); x.stroke(); x.fillStyle = '#16181a'; sigdir(x, ad, 360, 66); x.fillText(ad, 220, 82); x.font = '700 48px ' + YAZI; x.fillText(n + ' talep', 220, 152); });
-
+  // Düz etiket: solda renkli kutu, sağda ad
+  const etiket = (x, w, h, renk, solEn, sol, ad) => {
+    x.shadowColor = 'rgba(0,0,0,.4)'; x.shadowBlur = 8; x.shadowOffsetY = 2; x.fillStyle = '#fff'; yuvar(x, 10, 8, w - 20, h - 20, 10); x.fill(); x.shadowColor = 'transparent';
+    x.fillStyle = renk; yuvar(x, 10, 8, solEn, h - 20, ad ? [10, 0, 0, 10] : 10); x.fill(); const y = h / 2 + 1;
+    x.fillStyle = '#fff'; if (sol) { sigdir(x, sol, solEn - 20, 50); x.fillText(sol, 10 + solEn / 2, y); }
+    if (ad) { x.fillStyle = '#1a1c1d'; const en = w - 20 - solEn; sigdir(x, ad, en - 26, 48, 700); x.fillText(ad, 10 + solEn + en / 2, y); }
+  };
+  const talepLevha = (dk, sv, yerAd) => levha('t' + dk + sv + yerAd, 440, 104, (x, w, h) => etiket(x, w, h, RENK[sv], 148, Math.min(dk, 999) + ' dk', yerAd));
+  const soforLevha = (ad, renk, soluk) => levha('s' + ad + renk + soluk, 330, 88, (x, w, h) => { x.globalAlpha = soluk ? .75 : 1; etiket(x, w, h, renk, 20, '', ad); });
+  const sosLevha = () => levha('sos', 210, 116, (x, w, h) => etiket(x, w, h, '#c4162a', w - 20, 'SOS', ''));
+  const koyLevha = (ad, n) => levha('k' + ad + n, 440, 104, (x, w, h) => etiket(x, w, h, '#007a30', 110, String(n), ad));
   const direkG = sil(.028, .028, 1, 8), direkM = mal('varying vec3 w,n;void main(){w=(modelMatrix*vec4(position,1.)).xyz;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}', 'varying vec3 w,n;void main(){gl_FragColor=vec4(sis(isik(normalize(n),vec3(.62,.65,.67),1.),w),1.);}');
-  const isinG = sil(.10, .17, 1, 20).translate(0, .5, 0), halkaG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const isinM = (r) => mal('varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', 'varying float y;uniform vec3 uR;void main(){gl_FragColor=vec4(uR,pow(1.-y,2.4)*(.30+.30*uGece+.08*sin(uT*3.)));}', { transparent: true, depthWrite: false, side: THREE.DoubleSide }, { uR: { value: V(r) } });
+  const halkaG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const halkaM = (r, tip) => mal('varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', 'varying vec2 q;uniform vec3 uR;uniform float uTip;void main(){float d=length(q);float a=0.;if(uTip>.5){a=smoothstep(.10,.0,abs(d-.78))+.18*step(d,.78);}else{for(int i=0;i<3;i++){float f=fract(uT*.28+float(i)/3.);a+=smoothstep(.09,.0,abs(d-f*.95))*(1.-f);}a+=smoothstep(.22,.12,d);}gl_FragColor=vec4(uR,a*.85);}', { transparent: true, depthWrite: false, depthTest: false }, { uR: { value: V(r) }, uTip: { value: tip } });
   const arabaG = model([[kutu(1, .20, .46), '#fbfbf8', [0, .20, 0]], [kutu(.52, .18, .40), '#1b2b33', [-.05, .38, 0]], [kutu(.46, .025, .39), '#00b621', [-.05, .48, 0]], [kutu(.05, .08, .40), '#fff2c4', [.49, .22, 0], [0, 0, 0], [1, 1, 1], 1], [kutu(.04, .07, .40), '#d2202c', [-.5, .24, 0], [0, 0, 0], [1, 1, 1], 0], ...[[.3, .22], [.3, -.22], [-.3, .22], [-.3, -.22]].map(([a, b]) => [sil(.11, .11, .07, 12), '#15181a', [a, .11, b], [Math.PI / 2, 0, 0]])]);
   const tasG = model([[sil(.5, .56, 1, 6), '#fbf9f1', [0, .5, 0]], [sil(.52, .52, .09, 6), '#00a51f', [0, 1, 0]]]);
@@ -280,7 +278,7 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
     for (let i = 0; i < n.length; i++) { const a = n[Math.max(0, i - 2)], b = n[Math.min(n.length - 1, i + 2)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, q = n.length - 1; if (i) u += Math.hypot(n[i][0] - n[i - 1][0], n[i][1] - n[i - 1][1]); let yy = 0, s = 0; for (let k = -4; k <= 4; k++) if (y[i + k] !== undefined) { yy = Math.max(yy, y[i + k]); s++; } if (!r.yolda) yy = Math.max(yy, Math.sin(i / q * Math.PI) * Math.min(5, r.km * .16)); for (const t of [-1, 1]) { P.push(n[i][0], yy + .07, n[i][1]); Y.push(-dz / L, dx / L); Q.push(u); T.push(t); } if (i < q) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('yan', new THREE.Float32BufferAttribute(Y, 2)); g.setAttribute('uz', new THREE.Float32BufferAttribute(Q, 1)); g.setAttribute('tr', new THREE.Float32BufferAttribute(T, 1)); g.setIndex(I);
     const uni = { uR: { value: V(renk) }, uAc: { value: 0 }, uW: uKalin };
-    const m = new THREE.Mesh(g, mal(rotaVS, 'varying float u,t;varying vec3 w;uniform vec3 uR;uniform float uAc,uW;void main(){if(u>uAc)discard;float k=fract(u/(uW*13.)-uT*.42+abs(t)*.17);float o=smoothstep(.0,.03,k)*(1.-smoothstep(.17,.20,k))*step(abs(t),.66);vec3 c=mix(uR,vec3(1.),o);c=mix(vec3(1.),c,step(abs(t),.84));c*=mix(1.,.92,uGece);gl_FragColor=vec4(sis(c,w),1.);}', { side: THREE.DoubleSide }, uni));
+    const m = new THREE.Mesh(g, mal(rotaVS, 'varying float u,t;varying vec3 w;uniform vec3 uR;uniform float uAc,uW;void main(){if(u>uAc)discard;float k=fract(u/(uW*13.)-uT*.42+abs(t)*.17);float o=smoothstep(.0,.03,k)*(1.-smoothstep(.17,.20,k))*step(abs(t),.66);vec3 c=mix(uR,vec3(1.),o*.38);c=mix(vec3(1.),c,step(abs(t),.84));c*=mix(1.,.92,uGece);gl_FragColor=vec4(sis(c,w),1.);}', { side: THREE.DoubleSide }, uni));
     m.frustumCulled = false; m.renderOrder = 5; return { m, uni, L: u, dog: zaman() };
   }
   const uKalin = { value: .09 };
@@ -292,16 +290,16 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
     const rotaCiz = (ad, a, b, renk) => { const r = rota(a, b), k = ad + renk + a.map((q) => q.toFixed(2)); gerek.add(k); if (!rotalar.has(k)) { const o = rotaKur(r, renk); rotalar.set(k, o); sahne.add(o.m); } };
     if (!rapor) {
       (v.talepler || []).forEach((t) => {
-        isaret('t' + t.id, 'talep', t.id, t.yer[0], t.yer[1], (m) => { m.dir = new THREE.Mesh(direkG, direkM); m.isin = new THREE.Mesh(isinG, isinM(RENK[t.sv])); m.halka = new THREE.Mesh(halkaG, halkaM(RENK[t.sv], 0)); m.lev = spr(talepLevha(t.dk, t.sv, t.ad), 2.1, 2.0, 0); m.g.add(m.dir, m.isin, m.halka, m.lev); m.yk = 1.5; m.on = 3; },
-          (m) => { m.lev.material.map = talepLevha(t.dk, t.sv, t.ad); m.isin.material.uniforms.uR.value = m.halka.material.uniforms.uR.value = V(RENK[t.sv]); });
+        isaret('t' + t.id, 'talep', t.id, t.yer[0], t.yer[1], (m) => { m.dir = new THREE.Mesh(direkG, direkM); m.halka = new THREE.Mesh(halkaG, halkaM(RENK[t.sv], 0)); m.lev = spr(talepLevha(t.dk, t.sv, t.ad), 2.1, .496, 0); m.g.add(m.dir, m.halka, m.lev); m.yk = 1.5; m.on = 3; },
+          (m) => { m.lev.material.map = talepLevha(t.dk, t.sv, t.ad); m.halka.material.uniforms.uR.value = V(RENK[t.sv]); });
         if (t.hedef && (secili ? secili === 't' + t.id : t.ilk)) rotaCiz('t' + t.id, t.yer, t.hedef, t.sv === 'acil' ? '#cf1b2b' : '#00902a');
       });
-      (v.sos || []).forEach((s) => isaret('o' + s.id, 'sos', s.id, s.yer[0], s.yer[1], (m) => { m.dir = new THREE.Mesh(direkG, direkM); m.isin = new THREE.Mesh(isinG, isinM('#ff2338')); m.halka = new THREE.Mesh(halkaG, halkaM('#ff2338', 0)); m.lev = spr(sosLevha(), 2.0, 1.9, 0); m.g.add(m.dir, m.isin, m.halka, m.lev); m.yk = 2.0; m.on = 4; }, () => {}));
+      (v.sos || []).forEach((s) => isaret('o' + s.id, 'sos', s.id, s.yer[0], s.yer[1], (m) => { m.dir = new THREE.Mesh(direkG, direkM); m.halka = new THREE.Mesh(halkaG, halkaM('#ff2338', 0)); m.lev = spr(sosLevha(), 1.2, .663, 0); m.g.add(m.dir, m.halka, m.lev); m.yk = 2.0; m.on = 4; }, () => {}));
       (v.isler || []).forEach((j) => { if (j.yer && j.hedef) rotaCiz('j' + j.id, j.yer, j.hedef, '#0a56a8'); });
       (v.soforler || []).forEach((s) => { const renk = s.eski || !s.acik ? '#6d757c' : s.durum === 'Müsait' ? '#0a56a8' : '#c98500';
-        isaret('s' + s.id, 'sofor', s.id, s.yer[0], s.yer[1], (m) => { m.arac = new THREE.Mesh(arabaG, nesne); m.halka = new THREE.Mesh(halkaG, halkaM(renk, 1)); m.lev = spr(soforLevha(s.ad, renk, s.eski), 1.75, .433, 0); m.g.add(m.arac, m.halka, m.lev); m.yk = .75; m.on = s.durum === 'Müsait' ? 2 : 1; m.don = (s.id * 1.7) % 6; },
+        isaret('s' + s.id, 'sofor', s.id, s.yer[0], s.yer[1], (m) => { m.arac = new THREE.Mesh(arabaG, nesne); m.halka = new THREE.Mesh(halkaG, halkaM(renk, 1)); m.lev = spr(soforLevha(s.ad, renk, s.eski), 1.4, .373, 0); m.g.add(m.arac, m.halka, m.lev); m.yk = .75; m.on = s.durum === 'Müsait' ? 2 : 1; m.don = (s.id * 1.7) % 6; },
           (m) => { m.lev.material.map = soforLevha(s.ad, renk, s.eski); m.halka.material.uniforms.uR.value = V(renk); m.on = (s.durum === 'Müsait' ? 2 : 1) - (s.eski ? .5 : 0); }); });
-    } else (v.ilceler || []).forEach((k) => isaret('k' + k.ad, 'ilce', k.ad, k.yer[0], k.yer[1], (m) => { m.tas = new THREE.Mesh(tasG, nesne); m.lev = spr(koyLevha(k.ad, k.n), 2.5, 1.25, 0); m.g.add(m.tas, m.lev); m.on = k.n; }, (m) => { m.lev.material.map = koyLevha(k.ad, k.n); m.yk = .8 + 5.2 * k.n / v.enCok; }));
+    } else (v.ilceler || []).forEach((k) => isaret('k' + k.ad, 'ilce', k.ad, k.yer[0], k.yer[1], (m) => { m.tas = new THREE.Mesh(tasG, nesne); m.lev = spr(koyLevha(k.ad, k.n), 2.1, .496, 0); m.g.add(m.tas, m.lev); m.on = k.n; }, (m) => { m.lev.material.map = koyLevha(k.ad, k.n); m.yk = .8 + 5.2 * k.n / v.enCok; }));
     for (const [k, m] of isaretler) if (m.gor !== tik) { kume.remove(m.g); m.g.traverse((o) => { if (o.material && o.material !== nesne && o.material !== direkM) o.material.dispose(); }); isaretler.delete(k); }
     for (const [k, o] of rotalar) if (!gerek.has(k)) { sahne.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); rotalar.delete(k); }
     uyan();
@@ -386,8 +384,8 @@ export async function kur(tuval, { dusuk = false, azHareket = false, sec = () =>
       const g = azHareket ? 1 : kis((t - m.dog) / .9, 0, 1), y = g >= 1 ? 1 : 1 - Math.cos(g * Math.PI * 2.5) * Math.exp(-g * 5), dx = m.hx - m.x, dz = m.hz - m.z;
       if (Math.hypot(dx, dz) > .01) { m.x += dx * Math.min(1, dt * .6); m.z += dz * Math.min(1, dt * .6); m.don = Math.atan2(-dz, dx); }
       const zy = yer(m.x, m.z), yk = m.yk * (m.tas ? 1 : ol); m.g.position.set(m.x, zy, m.z);
-      if (m.dir) { m.dir.scale.set(ol, yk, ol); m.dir.position.y = yk / 2; } if (m.isin) { m.isin.scale.set(ol, 7 * ol * y, ol); } if (m.halka) { m.halka.position.y = .05; m.halka.scale.setScalar((m.arac ? 1.9 : 3.0) * ol); }
-      if (m.arac) { m.arac.scale.setScalar(1.2 * ol * Math.max(.01, y)); m.arac.rotation.y = m.don; m.arac.position.y = .02; }
+      if (m.dir) { m.dir.scale.set(ol, yk, ol); m.dir.position.y = yk / 2; } if (m.halka) { m.halka.position.y = .05; m.halka.scale.setScalar((m.arac ? 1.2 : 2.2) * ol); }
+      if (m.arac) { m.arac.scale.setScalar(.72 * ol * Math.max(.01, y)); m.arac.rotation.y = m.don; m.arac.position.y = .02; }
       if (m.tas) { m.tas.scale.set(.75, Math.max(.01, yk * yum(0, 1, (t - m.dog - .4) / 1.4)), .75); }
       const s = ol * Math.max(.01, y), [en, bo] = m.lev.userData.o; m.lev.position.y = m.tas ? m.tas.scale.y + .15 : yk * y; m.lev.scale.set(en * s, bo * s, 1);
       vv.set(m.x, zy + m.lev.position.y + bo * s / 2, m.z).project(kam); const px = (vv.x * .5 + .5) * gen, py = (.5 - vv.y * .5) * yuks, b = yuks / (2 * Math.tan(18 * Math.PI / 180) * kam.position.distanceTo(m.g.position)), w = en * s * b, h = bo * s * b; m.kutu = [px, py, w, h];
