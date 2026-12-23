@@ -16,7 +16,7 @@ export async function ac(K) {
   const telNo = (t) => String(t || '').replace(/[^\d+]/g, '');
 
   /* ---------- iskelet ---------- */
-  const stil = document.getElementById('v2stil') || await new Promise((tm, ret) => { const l = document.createElement('link'); l.id = 'v2stil'; l.rel = 'stylesheet'; l.href = new URL('v2.css?v=1', import.meta.url); l.onload = () => tm(l); l.onerror = () => { l.remove(); ret(new Error('v2.css yüklenemedi')); }; document.head.appendChild(l); });
+  const stil = document.getElementById('v2stil') || await new Promise((tm, ret) => { const l = document.createElement('link'); l.id = 'v2stil'; l.rel = 'stylesheet'; l.href = new URL('v2.css?v=2', import.meta.url); l.onload = () => tm(l); l.onerror = () => { l.remove(); ret(new Error('v2.css yüklenemedi')); }; document.head.appendChild(l); });
   if (!document.getElementById('v2yazi')) { const l = document.createElement('link'); l.id = 'v2yazi'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap'; document.head.appendChild(l); }
   void stil;
   const kok = document.createElement('div'); kok.className = 'v2'; kok.dataset.bolum = V.bolum;
@@ -26,7 +26,7 @@ export async function ac(K) {
     '<a class="atif" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' +
     '<main class="pano"><div class="direk"></div></main>' +
     '<nav class="yol" aria-label="Bölümler"><span class="ok">' + ok('#00d02c') + '</span>' + SERIT.map(([k, a]) => '<button data-bolum="' + k + '">' + a + '</button>').join('') + '</nav>' +
-    '<button class="donus" data-is="eski" aria-label="Eski Kokpit\'e dön" title="Eski Kokpit\'e dön">v1</button>';
+    '<button class="donus" data-is="eski" aria-label="Eski Kokpit\'e dön" title="Eski Kokpit\'e dön">v1<span>, eski Kokpit</span></button>';
   const $$ = (s) => kok.querySelector(s), direk = $$('.direk'), pano = $$('.pano'), tuval = $$('canvas');
   const pencere = document.createElement('dialog'); pencere.className = 'v2d';
   pencere.addEventListener('click', (e) => { if (e.target === pencere) pencere.close(); });
@@ -49,8 +49,7 @@ export async function ac(K) {
   const gunSaat = (z) => (z ? new Date(z).toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' }) + ', ' + trSaat(z) : 'Saati belli değil');
 
   /* ---------- parçalar ---------- */
-  const RENK = { ok: '#00752d', uyari: '#d99400', alarm: '#e05a10', acil: '#c4162a' };
-  const sinir = (t, e, ufak) => { const o = Math.min(1, t.yasDk / e.acil), ç = 2 * Math.PI * 41; return '<button class="sinir' + (ufak ? ' ufak' : '') + '" data-is="goster" data-tur="talep" data-id="' + esc(t.id) + '" aria-label="' + t.dk + ' dakikadır bekliyor, haritada göster"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="41" fill="none" stroke="#d9dcd8" stroke-width="13"/><circle cx="50" cy="50" r="41" fill="none" stroke="' + RENK[t.sv] + '" stroke-width="13" stroke-dasharray="' + (ç * o).toFixed(1) + ' ' + ç.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg><b' + (t.dk > 99 ? ' class="uc"' : '') + '>' + (t.dk > 999 ? '999' : t.dk) + '<small>dk</small></b></button>'; };
+  const sinir = (t) => '<button class="sinir ' + t.sv + '" data-is="goster" data-tur="talep" data-id="' + esc(t.id) + '" aria-label="' + t.dk + ' dakikadır bekliyor, haritada göster"><b>' + Math.min(t.dk, 999) + '</b><small>dakika</small></button>';
   const plaka = (s, is) => { const renk = !s.cevrimici ? '#6d757c' : s.durum === 'Müsait' ? '#0b4fa0' : '#b97800'; return '<' + (is ? 'button data-is="goster" data-tur="sofor" data-id="' + esc(s.id) + '"' : 'span') + ' class="plaka" style="--p:' + renk + '"><i>ŞB</i><span>' + esc(s.ad || 'Şoför') + '</span></' + (is ? 'button' : 'span') + '>'; };
   const ara = (tel, yazi, sinif = 'dg ufak') => (telNo(tel) ? '<a class="' + sinif + '" href="tel:' + esc(telNo(tel)) + '">' + ik('tel') + esc(yazi) + '</a>' : '');
   const levha = (renk, ic, ek = '') => '<section class="lv ' + renk + '"' + ek + '>' + ic + '</section>';
@@ -59,7 +58,7 @@ export async function ac(K) {
 
   function talepLevha(t, v, ilk) {
     const km = yolKm(t.nereden, t.nereye), bek = bekleyen('ata', t.id);
-    return '<section class="lv talep ' + (t.sv === 'acil' && !t.sessiz ? 'kirmizi' : 'yesil') + (ilk ? '' : ' ufak') + (t.sessiz ? ' pasif' : '') + '"><div class="ic">' + sinir(t, v.e, !ilk) + '<div class="yon"><span class="nerden">' + esc(yerYaz(t.nereden)) + ' çıkışı</span><span class="nereye">' + ok() + '<span>' + esc(yerYaz(t.nereye)) + '</span></span>' +
+    return '<section class="lv talep ' + (t.sv === 'acil' && !t.sessiz ? 'kirmizi' : 'yesil') + (ilk ? '' : ' ufak') + (t.sessiz ? ' pasif' : '') + '"><div class="ic">' + sinir(t) + '<div class="yon"><span class="nerden">' + esc(yerYaz(t.nereden)) + ' çıkışı</span><span class="nereye">' + esc(yerYaz(t.nereye)) + '</span>' +
       '<div class="bilgi">' + [km ? 'yaklaşık ' + Math.round(km) + ' km' : '', t.tutar ? esc(t.tutar) + ' TL' : '', t.sessiz ? 'uyarı dışı' : ''].filter(Boolean).map((x) => '<span>' + x + '</span>').join('') + '</div></div></div>' +
       '<div class="dgler">' + (bek ? '<button class="dg" disabled>Şoför atanıyor…</button>' : '<button class="dg" data-is="ata" data-id="' + esc(t.id) + '">Şoför ata</button>') + '<button class="dg ikinci" data-is="talep" data-id="' + esc(t.id) + '">Ayrıntı</button></div></section>';
   }
@@ -69,7 +68,7 @@ export async function ac(K) {
     operasyon(v) {
       const h = [];
       v.sos.forEach((x) => { const bek = bekleyen('sos_durum', x.id), konum = sayiMi(x.enlem) && sayiMi(x.boylam);
-        h.push('<section class="lv kirmizi sos"><div class="ic"><button class="sekiz" data-is="goster" data-tur="sos" data-id="' + esc(x.id) + '" aria-label="SOS, haritada göster" style="border:0;padding:0;color:#fff;cursor:pointer"><b>SOS</b></button><div style="min-width:0"><h2 style="font-size:23px">' + esc(x.neden || 'Yardım istiyor') + '</h2><p>' + esc(x.bildiren || 'Bir kullanıcı') + (x.kullanici_tipi ? ' (' + esc(x.kullanici_tipi) + ')' : '') + (x.zaman ? ', ' + once(x.zaman) : '') + '</p><p class="soluk">' + [x.is_id ? 'İş ' + esc(x.is_id) : '', x.sofor ? 'Şoför: ' + esc(x.sofor) : '', x.durum === 'İnceleniyor' ? 'İnceleniyor' : ''].filter(Boolean).join(', ') + '</p></div></div>' +
+        h.push('<section class="lv kirmizi sos"><div class="ic"><button class="sekiz" data-is="goster" data-tur="sos" data-id="' + esc(x.id) + '" aria-label="SOS, haritada göster" style="border:0;padding:0;background:none;cursor:pointer"><b>SOS</b></button><div style="min-width:0"><h2>' + esc(x.neden || 'Yardım istiyor') + '</h2><p>' + esc(x.bildiren || 'Bir kullanıcı') + (x.kullanici_tipi ? ' (' + esc(x.kullanici_tipi) + ')' : '') + (x.zaman ? ', ' + once(x.zaman) : '') + '</p><p class="soluk">' + [x.is_id ? 'İş ' + esc(x.is_id) : '', x.sofor ? 'Şoför: ' + esc(x.sofor) : '', x.durum === 'İnceleniyor' ? 'İnceleniyor' : ''].filter(Boolean).join(', ') + '</p></div></div>' +
           '<div class="dgler">' + ara(x.bildiren_tel, x.bildiren || 'Bildiren', 'dg') + (telNo(x.sofor_tel) !== telNo(x.bildiren_tel) ? ara(x.sofor_tel, 'Şoför', 'dg') : '') + (konum ? '<a class="dg ikinci" href="' + esc(K.harita(x)) + '" target="_blank" rel="noopener">' + ik('harita') + 'Yol tarifi</a>' : '') + '</div><div class="dgler">' +
           (bek ? '<button class="dg ikinci" disabled>Güncelleniyor…</button>' : (x.durum === 'Aktif' ? '<button class="dg ikinci" data-is="sosdurum" data-id="' + esc(x.id) + '" data-d="İnceleniyor">İnceleniyor yap</button>' : '') + '<button class="dg ikinci" data-is="sosdurum" data-id="' + esc(x.id) + '" data-d="Çözüldü">Çözüldü yap</button>') + '</div></section>'); });
       v.talepler.forEach((t, i) => h.push(talepLevha(t, v, i === 0 && !t.sessiz)));
@@ -78,7 +77,7 @@ export async function ac(K) {
       h.push('<div class="uclu"><button class="say" style="--r:var(--t-mavi)" data-is="bolum" data-b="soforler"><b><i>P</i>' + v.musait.length + '</b><span>müsait şoför</span></button><button class="say" style="--r:var(--t-yesil)" data-is="kay" data-y="isler"><b>' + v.isler.length + '</b><span>yolculuk sürüyor</span></button><a class="say" style="--r:' + (v.odeme ? 'var(--t-sari);--k:var(--ink);color:var(--ink)' : 'var(--t-yesil)') + ';text-decoration:none" href="' + ADMIN + 'admin/odemeler" target="_blank" rel="noopener"><b>' + v.odeme + '</b><span>ödeme onayı</span></a></div>');
       const y = yapilacak(v); if (y.length) h.push(levha('beyaz', '<h2>Kontrol et</h2>' + y.join('')));
       const rz = v.rez, atanmamis = rz.filter((r) => !r.sofor_id).length;
-      if (rz.length) h.push(levha('asfalt', '<h2>Önümüzdeki yol<small>' + rz.length + ' rezervasyon</small></h2><ol class="yolcizgi"><li class="simdi" style="--ara:' + Math.round(14 + 9 * Math.log2(1 + Math.max(0, (rz[0].zaman || v.now) - v.now) / 36e5)) + 'px">' + ok('#00d02c') + 'Şu an buradayız</li>' + rz.map((r) => '<li><button class="rz' + (r.sofor_id ? '' : ' bos') + '" data-is="rez" data-id="' + esc(r.id) + '"><span class="zam"><span>' + esc(gunSaat(r.zaman)) + '</span><span>' + (r.zaman ? ileri(r.zaman - v.now) : '') + '</span></span><b>' + esc(yerDetay(r.nereye)) + '</b><small>' + esc(yerDetay(r.nereden)) + ' çıkışı</small><small>' + (bekleyen('ata', r.id, 'rezervasyon') ? 'Şoför atanıyor…' : r.sofor_id ? 'Şoför: ' + esc(r.sofor || '#' + r.sofor_id) : 'Şoför atanmadı') + '</small></button></li>').join('') + '</ol>' + (atanmamis ? '<p style="font-size:14px;color:#cfd3d1;margin-top:10px">Sarı levhalara dokunup şoför atayabilirsin.</p>' : '')));
+      if (rz.length) h.push(levha('asfalt', '<h2>Önümüzdeki yol<small>' + rz.length + ' rezervasyon</small></h2><ol class="yolcizgi"><li class="simdi" style="--ara:' + Math.round(14 + 9 * Math.log2(1 + Math.max(0, (rz[0].zaman || v.now) - v.now) / 36e5)) + 'px">' + ok('#00d02c') + 'Şu an buradayız</li>' + rz.map((r) => '<li><button class="rz' + (r.sofor_id ? '' : ' bos') + '" data-is="rez" data-id="' + esc(r.id) + '"><span class="zam"><span>' + esc(gunSaat(r.zaman)) + '</span><span>' + (r.zaman ? ileri(r.zaman - v.now) : '') + '</span></span><b>' + esc(yerDetay(r.nereye)) + '</b><small>' + esc(yerDetay(r.nereden)) + ' çıkışı</small><small>' + (bekleyen('ata', r.id, 'rezervasyon') ? 'Şoför atanıyor…' : r.sofor_id ? 'Şoför: ' + esc(r.sofor || '#' + r.sofor_id) : 'Şoför atanmadı') + '</small></button></li>').join('') + '</ol>' + (atanmamis ? '<p style="font-size:14px;color:var(--lsoluk);margin-top:6px">Atanmamış olana dokunup şoför seçebilirsin.</p>' : '')));
       if (v.isler.length) h.push(levha('beyaz', '<h2>Süren yolculuklar</h2>' + v.isler.map((j) => '<div class="sat" style="flex-wrap:wrap"><span class="govde" style="flex-basis:100%"><b>' + esc(yerYaz(j.nereden)) + ' çıkışı, ' + esc(yerYaz(j.nereye)) + '</b><small>' + [j.durum, 'iş ' + j.id, j.tutar ? j.tutar + ' TL' : ''].filter(Boolean).map(esc).join(', ') + '</small><small>Müşteri: ' + esc(j.musteri || 'bilinmiyor') + '</small><small>Şoför: ' + esc(j.sofor || 'bilinmiyor') + '</small></span>' + ara(j.sofor_tel, 'Şoför') + ara(j.musteri_tel, 'Müşteri') + '</div>').join(''), ' id="v2isler"'));
       if (v.iban.length) h.push(levha('beyaz', '<h2>IBAN ödemeleri</h2>' + v.iban.map((p) => site('admin/odemeler', 'kart', (p.ref || 'Ödeme') + (p.tutar ? ', ' + p.tutar : ''), Math.floor(p.yas_dk || 0) + ' dakikadır onay bekliyor', 'sari')).join('')));
       const son = S.komutlar.filter((k) => k.tur !== 'ara').slice(0, 5);
@@ -86,7 +85,7 @@ export async function ac(K) {
       return h;
     },
     destek(v) {
-      const h = [levha(v.destek.length ? 'mavi' : 'yesil sakin', v.destek.length ? '<h2 style="font-size:26px">' + v.destek.length + ' kişi cevap bekliyor</h2><p>Cevabı hazır yazdım; okuyup düzelt, gönder.</p>' : '<div class="ic">' + K.maskot('yolunda') + '<div><h2>Cevaplar tamam</h2><p>Cevap bekleyen kimse yok.</p></div></div>')];
+      const h = [levha('sakin', v.destek.length ? '<h2>' + v.destek.length + ' kişi cevap bekliyor</h2><p>Cevabı hazır yazdım; okuyup düzelt, gönder.</p>' : '<div class="ic">' + K.maskot('yolunda') + '<div><h2>Cevaplar tamam</h2><p>Cevap bekleyen kimse yok.</p></div></div>')];
       v.destek.forEach((t, i) => { const son = (t.mesajlar || []).filter((m) => m.kim === 'kisi').slice(-1)[0], kim = K.kimlik(t, v.basv);
         h.push(levha('beyaz', '<h2>' + esc(t.ad || 'Kişi') + '</h2><p class="soluk">' + esc(kimYaz(kim)) + '</p><p style="margin-top:9px;font-size:17px;overflow-wrap:anywhere">' + esc(son ? (son.metin.length > 170 ? son.metin.slice(0, 170) + '…' : son.metin) : '') + '</p><p class="soluk">' + esc([t.konu, t.son_hareket].filter(Boolean).join(', ')) + '</p><div class="dgler">' + (bekleyen('destek_cevap', t.id) ? '<button class="dg" disabled>Gönderiliyor…</button>' : '<button class="dg" data-is="yanit" data-i="' + i + '">Cevapla</button>') + '</div>')); });
       if (v.hsil.length) h.push(levha('sari', '<h2>' + v.hsil.length + ' hesap silme talebi</h2><p>Onaylanan hesap silinmez, pasife alınır.</p><div class="dgler"><button class="dg" data-is="alt" data-a="hsil">Taleplere bak</button></div>'));
@@ -111,7 +110,7 @@ export async function ac(K) {
       else {
         const fark = x.onceki_talep > 0 ? Math.round((x.talep - x.onceki_talep) / x.onceki_talep * 100) : null, virgul = (n) => (n == null ? '–' : String(n).replace('.', ','));
         h.push(levha('yesil', '<h2>' + String(k.hafta).split('-').reverse().join('.') + ' haftası</h2><div class="buyukler"><div><b>' + (x.talep || 0) + '</b><span>talep' + (fark != null ? '<br>geçen haftadan %' + Math.abs(fark) + (fark >= 0 ? ' çok' : ' az') : '') + '</span></div><div><b>' + virgul(x.ort_dk) + '</b><span>dakikada atandı (ortalama)</span></div><div><b>' + (x.acil || 0) + '</b><span>kez 10 dakikayı geçti</span></div></div><p style="font-weight:600">' + (x.talep ? 'Taleplerin %' + Math.round(x.hizli / x.talep * 100) + ' kadarı ilk 5 dakikada atandı.' : '') + '</p>'));
-        if (x.ilceler && x.ilceler.length) h.push('<div class="koyler" style="margin:0">' + x.ilceler.slice(0, 6).map((i) => '<button class="koy" data-is="goster" data-tur="ilce" data-id="' + esc(i.ad) + '"><b>' + esc(i.ad) + '</b><span>' + esc(i.n) + ' talep</span></button>').join('') + '</div>');
+        if (x.ilceler && x.ilceler.length) h.push('<div class="koyler">' + x.ilceler.slice(0, 6).map((i) => '<button class="koy" data-is="goster" data-tur="ilce" data-id="' + esc(i.ad) + '"><b>' + esc(i.ad) + '</b><span>' + esc(i.n) + ' talep</span></button>').join('') + '</div>');
         if (x.saatler && x.saatler.length === 24) h.push(levha('beyaz', '<h2>Günün hangi saati yoğun?</h2>' + kadran(x.saatler)));
         if (x.gunler && x.gunler.length === 7) { const en = Math.max(1, ...x.gunler); h.push(levha('beyaz', '<h2>Günler</h2><div class="haftalik" role="img" aria-label="Günlere göre talep">' + x.gunler.map((n, i) => '<div>' + n + '<i style="height:' + n / en * 70 + '%"></i><span>' + ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][i] + '</span></div>').join('') + '</div>')); }
         const al = (l, a) => ((l || []).find((q) => q.kim === a) || {}).n || 0, ekip = [...new Set([...(k.ekip || []), ...[x.gordum, x.panel_atama, x.basvuru_tik, x.destek && x.destek.cevaplayan].flatMap((l) => (l || []).map((q) => q.kim))])];
@@ -218,11 +217,11 @@ export async function ac(K) {
     V.dunya.guncelle(veri);
     const im = talepler.map((t) => t.id).join() + '|' + veri.sos.map((s) => s.id).join(); if (V.dimza !== im) { V.dimza = im; V.dunya.yonel(); }
   }
-  function cerceve() { if (!V.dunya) return; const h = innerHeight, g = GOMULU[V.alt || V.bolum]; V.dunya.cerceve(dar.matches ? { sol: 0, sag: 0, ust: 60, alt: h * (g ? .7 : .5) } : { sol: g ? 0 : 440, sag: 0, ust: 80, alt: 90 }); }
+  function cerceve() { if (!V.dunya) return; const h = innerHeight, g = GOMULU[V.alt || V.bolum]; V.dunya.cerceve(dar.matches ? { sol: 0, sag: 0, ust: 60, alt: h * .56 } : { sol: g ? 0 : 420, sag: 0, ust: 20, alt: 30 }); }
   async function dunyaKur() {
     const dusuk = dar.matches || matchMedia('(pointer:coarse)').matches || (navigator.deviceMemory || 8) <= 4;
     try {
-      const m = await import('./dunya.js?v=1'); V.dunyaya = m.dunyaya;
+      const m = await import('./dunya.js?v=2'); V.dunyaya = m.dunyaya;
       await Promise.race([Promise.all([document.fonts.load('800 40px Overpass', 'Şğ'), document.fonts.load('900 40px Overpass')]), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
       const d = await m.kur(tuval, { dusuk, azHareket, sec: (tur, id) => { if (tur === 'talep') { d.odakla(tur, id); talepAc(id); } else if (tur === 'sofor') { d.odakla(tur, id); soforAc(id); } else d.odakla(tur, id); } });
       if (V.kapandi) return; V.dunya = d;
@@ -302,8 +301,8 @@ export async function ac(K) {
   // Dünya kapalıyken gece/gündüz kabaca saatten
   const isikSaat = () => { const s = +new Date().toLocaleTimeString('en-GB', { hour: '2-digit', timeZone: 'Europe/Istanbul' }).slice(0, 2); document.body.dataset.isik = s >= 19 || s < 8 ? 'gece' : 'gunduz'; };
 
-  /* ---------- fare: yansıma ve logodaki gözler ---------- */
-  const bebek = $$('.bebek'), fare = (e) => { if (e.pointerType !== 'mouse') return; kok.style.setProperty('--fx', e.clientX + 'px'); kok.style.setProperty('--fy', e.clientY + 'px'); const r = bebek.ownerSVGElement.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - 14, e.clientX - r.left - 30); bebek.setAttribute('transform', 'translate(' + (Math.cos(a) * 8).toFixed(1) + ' ' + (Math.sin(a) * 8).toFixed(1) + ')'); };
+  /* ---------- logodaki gözler fareye bakar ---------- */
+  const bebek = $$('.bebek'), fare = (e) => { if (e.pointerType !== 'mouse') return; const r = bebek.ownerSVGElement.getBoundingClientRect(), a = Math.atan2(e.clientY - r.top - 14, e.clientX - r.left - 30); bebek.setAttribute('transform', 'translate(' + (Math.cos(a) * 8).toFixed(1) + ' ' + (Math.sin(a) * 8).toFixed(1) + ')'); };
   const boy = () => { cerceve(); if (V.dunya) V.dunya.boyut(); };
   const tus = (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || pencere.open || e.ctrlKey || e.metaKey || e.altKey) return; const n = +e.key; if (n >= 1 && n <= 6) bolumAc(SERIT[n - 1][0]); };
   addEventListener('pointermove', fare, { passive: true }); addEventListener('resize', boy); addEventListener('keydown', tus);
@@ -333,7 +332,7 @@ export async function ac(K) {
   try { V.dur = localStorage.getItem('sb_v2_sade') === '1'; } catch (e) { /* önemsiz */ }
   S.v2 = () => ciz();
   // Sosyal/Ofis içindeki düğmeler pencereyi değil panoyu başa sarsın
-  direk.addEventListener('click', (e) => { if (dar.matches && e.target.closest('[data-hesap],[data-hesapcik],[data-gun],[data-gonderi],[data-geri]')) pano.scrollTop = innerHeight * .3; });
+  direk.addEventListener('click', (e) => { if (dar.matches && e.target.closest('[data-hesap],[data-hesapcik],[data-gun],[data-gonderi],[data-geri]')) pano.scrollTop = 0; });
   new MutationObserver(() => cerceve()).observe(kok, { attributes: true, attributeFilter: ['data-genis'] });
   if (/[?&]bolum=(\w+)/.test(location.search) && SERIT.some((x) => x[0] === RegExp.$1)) { V.bolum = RegExp.$1; $$('.yol').style.setProperty('--i', SERIT.findIndex((x) => x[0] === V.bolum)); }
   ciz(true);
