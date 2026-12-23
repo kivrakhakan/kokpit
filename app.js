@@ -2473,7 +2473,7 @@
     if (b) b.classList.add('yukleniyor');
     v2Hatirla('deneniyor');   // açılırken sayfa çökerse bir sonraki girişte kendiliğinden açılmaz
     try {
-      const m = await import('./v2/v2.js?v=3');
+      const m = await import('./v2/v2.js?v=4');
       await m.ac(KOPRU());
       v2Hatirla('acik');
     } catch (e) {
