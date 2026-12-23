@@ -188,8 +188,8 @@ body.v2-acik #sesAcDugme{bottom:calc(80px + env(safe-area-inset-bottom))!importa
   .v2,.v2[data-genis]{--en:100%;--ust:52px;--alt:58px}
   .v2 .ust{padding-left:14px;padding-right:14px}
   .v2 .marka svg{width:32px;height:32px}.v2 .marka b{font-size:16px}.v2 .saat span{font-size:17px}
-  .v2 .pano{background:none;pointer-events:none;scrollbar-width:none}
-  .v2 .direk{margin-top:38dvh;min-height:calc(62dvh - 110px);background:var(--lev);pointer-events:auto}
+  .v2 .pano{background:none;touch-action:pan-y;scrollbar-width:none}
+  .v2 .direk{margin-top:38dvh;min-height:calc(62dvh - 110px);background:var(--lev)}
   .v2[data-genis] .direk{margin-top:0}
   .v2 .yol{padding-right:52px}
   .v2 .yol button{font-size:11.5px;letter-spacing:-.02em}
