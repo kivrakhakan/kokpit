@@ -9,11 +9,10 @@
   const DEMO = /[?&]demo=1/.test(location.search);
   // Panelin "Yenilikler" kartı (her yeni sürümde surum değişir, maddeler yenilenir)
   const YENILIK = {
-    surum: '2026-12-22', tarih: '22 Aralık',
+    surum: '2026-12-24', tarih: '24 Aralık',
     maddeler: [
-      ['İzleyen telefon. ', 'Üstte, izlemeyi kimin hangi telefonunun yaptığı yazar. İzleme durursa en son kimde olduğu görünür.'],
-      ['Özet daha kısa. ', 'Bekleyen sayılar ve yapılacaklar yukarı çıktı.'],
-      ['Günlük rapor sayılarla. ', 'Günün talebi, bekleme süresi ve en yoğun yerler tek bakışta okunur.']
+      ['Kepli Bey durumu gösteriyor. ', 'Yeni talep, geciken talep, SOS, ödeme ve müsait şoför olmaması tek bakışta anlaşılır.'],
+      ['Özet sadeleşti. ', 'Yapılacaklar tek listede, sayılar satırın sağında.']
     ]
   };
   const $ = (id) => document.getElementById(id);
@@ -284,70 +283,70 @@
     const enEski = aktif[0];
     const al = d.alarm || {};
     const susKalan = al.susturma_bitis && al.susturma_bitis > now ? Math.ceil((al.susturma_bitis - now) / 60000) : 0;
-    // SOS kartı: en üstte, kırmızı (kırmızı renk yalnız SOS için). Ayrıntı ve durum düğmeleri Operasyon'da.
+    // Kepli Bey durumu gösterir (2026-12-24): görseller web-panel/kepli, çizim tanitim/blender/haller.py
+    const kepli = (hal) => '<div class="kp-yer" id="kepliYer" data-hal="' + hal + '"></div>';
+    const susH = susKalan ? '<p class="sus">Alarm ' + susKalan + ' dakika susturuldu</p>' : '';
+    const ilgiH = '<div class="ikili"><button class="btn saydam" data-kom="gordum">Gördüm</button><button class="btn beyaz" data-kom="ilgileniyorum">İlgileniyorum</button></div>';
+    const musaitYazi = musait.length + ' şoför müsait';
+    // SOS en üstte (kırmızı renk yalnız SOS için). Ayrıntı ve durum düğmeleri Operasyon'da.
     if (sosAktif.length) {
       const x = sosAktif[0];
       const tel = x.bildiren_tel || x.sofor_tel || x.musteri_tel;
-      h += '<div class="durum ana sos-ana">' +
-        '<span class="bekleme acil">SOS' + (x.zaman ? ', ' + once(x.zaman) : '') + (sosAktif.length > 1 ? ' (+' + (sosAktif.length - 1) + ' SOS daha)' : '') + '</span>' +
+      h += '<div class="durum ana sos-ana kp">' + kepli('sos') +
         '<b>' + esc(x.bildiren || 'Bir kullanıcı') + ' SOS bildirdi</b>' +
-        '<p>' + esc([x.neden, x.is_id ? 'İş #' + x.is_id : ''].filter(Boolean).join(', ') || 'Ayrıntı Operasyon\'da') + '</p>' +
-        (susKalan ? '<p class="sus">Alarm ' + susKalan + ' dakika susturuldu</p>' : '') +
+        '<p>' + esc([x.neden, x.is_id ? 'İş #' + x.is_id : '', x.zaman ? once(x.zaman) : ''].filter(Boolean).join(', ') || 'Ayrıntı Operasyon\'da') + '</p>' +
+        (sosAktif.length > 1 ? '<p>' + (sosAktif.length - 1) + ' SOS daha var</p>' : '') + susH +
         '<div class="ikili"><button class="btn saydam" data-kom="gordum">Gördüm</button>' +
         (tel ? '<a class="btn beyaz" href="tel:' + esc(String(tel).replace(/[^\d+]/g, '')) + '">Ara</a>' : '<button class="btn beyaz" data-sekme="talep">Ayrıntı</button>') +
         '</div></div>';
     }
     if (enEski) {
-      const sv = seviye(enEski.yasDk, e);
-      // Ana kart: logonun yeşili; ACİL eşiği geçince kırmızıya döner
-      const dk = Math.floor(enEski.yasDk);
-      h += '<div class="durum ana' + (sosAktif.length ? ' ikinci' : (sv[0] === 'acil' ? ' acil' : '')) + '">' +
-        '<span class="bekleme ' + sv[0] + '">' + (dk < 1 ? 'Az önce geldi' : dk + ' dakikadır bekliyor') + '</span>' +
-        '<b>' + (aktif.length > 1 ? aktif.length + ' talep şoför bekliyor' : 'Talep şoför bekliyor') + '</b>' +
+      const sv = seviye(enEski.yasDk, e)[0], dk = Math.floor(enEski.yasDk), sofYok = !musait.length;
+      const bekler = dk < 1 ? 'Az önce geldi' : (aktif.length > 1 ? 'En eskisi ' : '') + dk + ' dakikadır bekliyor';
+      h += '<div class="durum ana' + (sosAktif.length ? ' ikinci' : sv === 'acil' ? ' acil' : '') + ' kp">' +
+        (sosAktif.length ? '' : kepli(sofYok ? 'soforyok' : sv === 'acil' || sv === 'alarm' ? 'gecikti' : 'talep')) +
+        '<b>' + (sofYok ? 'Müsait şoför yok' : aktif.length > 1 ? aktif.length + ' talep bekliyor' : dk < 1 ? 'Yeni talep geldi' : '1 talep bekliyor') + '</b>' +
+        '<p>' + (sofYok ? aktif.length + ' talep var. ' + bekler : bekler + ', ' + musaitYazi) + '</p>' +
         '<p class="rota"><i></i><span>' + esc(yerYaz(enEski.nereden)) + '</span><span class="hat"></span><s></s><span>' + esc(yerYaz(enEski.nereye)) + '</span></p>' +
-        (susKalan ? '<p class="sus">Alarm ' + susKalan + ' dakika susturuldu</p>' : '') +
-        '<div class="ikili"><button class="btn saydam" data-kom="gordum">Gördüm</button>' +
-        '<button class="btn beyaz" data-kom="ilgileniyorum">İlgileniyorum</button></div></div>';
-    } else if (odSayi) {
-      h += '<div class="durum ana"><span class="bekleme">Ödemeler</span><b>' + odSayi + ' ödeme onay bekliyor</b><p>Ödemeler sayfasından onaylayın.</p>' +
-        '<div class="ikili"><button class="btn saydam" data-kom="gordum">Gördüm</button><button class="btn beyaz" data-kom="ilgileniyorum">İlgileniyorum</button></div></div>';
+        (sosAktif.length ? '' : susH) + ilgiH + '</div>';
+    } else if (odSayi && !sosAktif.length) {
+      h += '<div class="durum ana kp">' + kepli('odeme') + '<b>' + odSayi + ' ödeme onay bekliyor</b><p>Onayı Ödemeler sayfasında verilir</p>' + susH + ilgiH + '</div>';
     } else if (!sosAktif.length) {
+      // Son 5 dakikada yapılan atama kısa süre kutlanır
+      const atama = S.komutlar.find((k) => k.tur === 'ata' && k.durum === 'tamam' && now - Date.parse(k.olusturma) < 300000);
       h += (!S.guncelleme || bayat)
-        ? '<div class="durum ana sakin uyuyor">' + maskot('uyku') + '<div><b>İzleme kapalı</b><p>Bilgisayardaki eklentiden haber gelmiyor.</p></div></div>'
-        : '<div class="durum ana sakin">' + maskot('yolunda') + '<div><b>Her şey yolunda</b><p>Bekleyen talep ve ödeme yok.</p></div></div>';
+        ? '<div class="durum ana kp">' + kepli('uyku') + '<b>İzleme kapalı</b><p>Bilgisayardaki eklentiden haber gelmiyor</p></div>'
+        : atama ? '<div class="durum ana kp">' + kepli('atandi') + '<b>Şoför atandı</b><p>' + esc(atama.kim || 'Ekip') + ' atadı. Bekleyen talep yok</p></div>'
+          : '<div class="durum ana kp">' + kepli('sakin') + '<b>Her şey yolunda</b><p>Bekleyen talep yok, ' + musaitYazi + '</p></div>';
     }
-    h += '<div class="sayilar">' +
-      '<div class="sayi"><b style="color:' + (aktif.length ? 'var(--kirmizi)' : 'var(--yazi)') + '">' + aktif.length + '</b><span>Bekleyen talep</span></div>' +
-      '<div class="sayi"><b style="color:' + (odSayi ? 'var(--sari)' : 'var(--yazi)') + '">' + odSayi + '</b><span>Bekleyen ödeme</span></div>' +
-      '<div class="sayi"><b style="color:' + (musait.length ? 'var(--yesil)' : 'var(--kirmizi)') + '">' + musait.length + '</b><span>Müsait şoför</span></div></div>';
-
     // Admin panelde bakılması gerekenler (dokununca ilgili sayfa açılır)
     const say = d.sayilar || {};
     const yap = [];
     if (!bayat && d.sayfa === 'logout') yap.push(['anahtar', 'Bilgisayardaki panel oturumu kapanmış: tekrar giriş yap', 'admin/']);
     if (+say.aktif_sos > 0 && !sosList.length) yap.push(['uyari', say.aktif_sos + ' SOS bildirimi var', 'admin/operasyon-merkezi']);
-    if (odSayi) yap.push(['kart', odSayi + ' ödeme onay bekliyor', 'admin/odemeler']);
-    if (aktif.some((t) => t.yasDk >= e.acil)) yap.push(['arac', 'ACİL: ' + aktif.filter((t) => t.yasDk >= e.acil).length + ' talep ' + e.acil + ' dk\'dan uzun süredir şoför bekliyor', 'admin/operasyon-merkezi']);
-    if (aktif.length && !musait.length) yap.push(['uyari', 'Müsait şoför yok; şoförleri arayın', 'admin/soforler']);
-    if (!bayat) soforler.filter((s) => s.hiz_uyari).forEach((s) => yap.unshift(['uyari', 'Hız uyarısı: ' + (s.ad || 'Şoför') + ' ~' + s.hiz_uyari.kmh + ' km/s' + (s.hiz != null ? ' (şu an ' + s.hiz + ')' : ''), 'admin/operasyon-merkezi']));
+    if (odSayi) yap.push(['kart', odSayi + ' ödeme onay bekliyor', 'admin/odemeler', 'Ödeme', 'Onay bekliyor', odSayi]);
+    if (aktif.some((t) => t.yasDk >= e.acil)) yap.push(['arac', 'ACİL: ' + aktif.filter((t) => t.yasDk >= e.acil).length + ' talep ' + e.acil + ' dk\'dan uzun süredir şoför bekliyor', 'admin/operasyon-merkezi', 'Acil talep', e.acil + ' dakikayı geçti', aktif.filter((t) => t.yasDk >= e.acil).length]);
+    if (aktif.length && !musait.length) yap.push(['uyari', 'Müsait şoför yok; şoförleri arayın', 'admin/soforler', 'Müsait şoför yok', 'Şoförleri arayın']);
+    if (!bayat) soforler.filter((s) => s.hiz_uyari).forEach((s) => yap.unshift(['uyari', 'Hız uyarısı: ' + (s.ad || 'Şoför') + ' ~' + s.hiz_uyari.kmh + ' km/s' + (s.hiz != null ? ' (şu an ' + s.hiz + ')' : ''), 'admin/operasyon-merkezi', 'Hız uyarısı', (s.ad || 'Şoför') + ', yaklaşık ' + s.hiz_uyari.kmh + ' km/s' + (s.hiz != null ? ' (şu an ' + s.hiz + ')' : '')]));
     if (+say.incelenen_sos > 0 && !sosList.length) yap.push(['ara', say.incelenen_sos + ' SOS incelemede', 'admin/operasyon-merkezi']);
     const basv = Array.isArray(d.basvurular) ? d.basvurular : [];
     // "Cevap gerekmiyor" işaretlenenler kişi yeniden yazana kadar gizli (anahtar son mesaja bağlı)
     const destek = (Array.isArray(d.destek) ? d.destek : []).filter((t) => !S.tikler[destekAnahtar(t)]);
-    if (destek.length) yap.push(['destek', destek.length + ' destek talebi cevap bekliyor', '#destek']);
+    if (destek.length) yap.push(['destek', destek.length + ' destek talebi cevap bekliyor', '#destek', 'Destek talebi', 'Cevap bekliyor', destek.length]);
     // Hesap silme talepleri (2026-11-28): yalnız bekleyenler gelir; null = kaynak henüz okumuyor
     const hsil = Array.isArray(d.hesap_silme) ? d.hesap_silme : null;
-    if (hsil && hsil.length) yap.push(['sofor', hsil.length + ' hesap silme talebi bekliyor', '#destek']);
-    if (S.karne && S.ekip && S.karne.okuyanlar.indexOf(S.ekip.ad) === -1) yap.unshift(['karne', 'Haftalık rapor hazır: okuyup "Okudum" de', '#karne']);
+    if (hsil && hsil.length) yap.push(['sofor', hsil.length + ' hesap silme talebi bekliyor', '#destek', 'Hesap silme talebi', 'Bekliyor', hsil.length]);
+    if (S.karne && S.ekip && S.karne.okuyanlar.indexOf(S.ekip.ad) === -1) yap.unshift(['karne', 'Haftalık rapor hazır: okuyup "Okudum" de', '#karne', 'Haftalık rapor hazır', 'Okuyup "Okudum" de']);
     const bakilmamis = basv.filter((b) => !S.tikler[String(b.no)]).length;
-    if (bakilmamis) yap.push(['belge', bakilmamis + ' şoför başvurusuna henüz bakılmadı', 'admin/sofor-basvurulari']);
+    if (bakilmamis) yap.push(['belge', bakilmamis + ' şoför başvurusuna henüz bakılmadı', 'admin/sofor-basvurulari', 'Şoför başvurusu', 'Henüz bakılmadı', bakilmamis]);
     // Alan adı (soforbey.com) bitişi 10.08.2027 (kullanıcı, 2026-12-04). Yenilenince ALAN_BITIS'i yeni tarihe çek.
     // 90 gün kala listede, 30 gün kala listenin başında ve her sekmede kırmızı şerit.
     const alanGun = Math.ceil((ALAN_BITIS - now) / 86400000);
     if (alanGun <= 90) yap[alanGun <= 30 ? 'unshift' : 'push'](['uyari', alanGun > 0 ? 'soforbey.com alan adının süresi ' + alanGun + ' gün sonra bitiyor (10 Ağustos 2027): yenileyin' : 'soforbey.com alan adının SÜRESİ DOLDU: hemen yenileyin', '#ozet']);
     if (yap.length) {
-      h += '<div class="kart"><h2>Kontrol et <span>' + yap.length + ' iş</span></h2>' + yap.map((y) =>
-        (y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') + ik(y[0]) + '<div class="ad">' + esc(y[1]) + '</div><span class="ok">›</span></a>').join('') + '</div>';
+      h += '<div class="kp-liste">' + yap.map((y) =>
+        (y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') +
+        '<div class="ad">' + esc(y[3] || y[1]) + (y[4] ? '<small>' + esc(y[4]) + '</small>' : '') + '</div>' + (y[5] ? '<span class="kp-n">' + esc(y[5]) + '</span>' : '<span class="ok">›</span>') + '</a>').join('') + '</div>';
     }
 
     // İleri rezervasyonlar Özet'te de görünür (kullanıcı, 2026-12-22): en yakın 3; dokununca Operasyon (atama orada)
@@ -643,6 +642,16 @@
     const eskiHarita = S.haritaEl && S.haritaEl.parentNode ? S.haritaEl.parentNode.removeChild(S.haritaEl) : S.haritaEl;
     const odak = document.activeElement, odakSec = odak && odak.selectionStart;   // yeniden çizimde imleç korunur
     $('uygulama').innerHTML = goster;
+    const kpYer = $('kepliYer');
+    if (kpYer && kpYer.dataset && kpYer.dataset.hal) {
+      const hal = kpYer.dataset.hal;
+      if (!S.kepli || S.kepli.dataset.hal !== hal) {   // aynı görsel her 15 sn'lik çizimde yeniden yüklenip baştan başlamasın
+        S.kepli = new Image(540, 405); S.kepli.alt = ''; S.kepli.dataset.hal = hal;
+        S.kepli.onerror = () => { const y = $('kepliYer'); if (y) y.innerHTML = maskot({ sos: 'sos', uyku: 'uyku', sakin: 'yolunda', atandi: 'yolunda' }[hal] || 'bekliyor'); S.kepli = null; };
+        S.kepli.src = 'kepli/' + hal + (matchMedia('(prefers-reduced-motion: reduce)').matches ? '-sabit' : '') + '.webp?v=1';
+      }
+      kpYer.appendChild(S.kepli);
+    }
     if (window.L && $('haritaYer')) haritaCiz(talepler, soforler, e, eskiHarita, musait, sosList);
     // Kayıtlar bölümü ve bildirim kartı yeniden çizimde aynı kalır; yazılan metin ve imleç korunur
     if ($('kayitYer') || $('destekBildirimYer')) kayitKur();
@@ -670,7 +679,7 @@
       };
     });
     // Özet'teki "hesap silme talebi bekliyor" satırı Destek'te listeyi açık getirir
-    document.querySelectorAll('a.satir.yap[data-sekme="destek"]').forEach((a) => { if (/hesap silme/.test(a.textContent)) a.addEventListener('click', () => { S.hsil = true; }, true); });
+    document.querySelectorAll('a.satir.yap[data-sekme="destek"]').forEach((a) => { if (/hesap silme/i.test(a.textContent)) a.addEventListener('click', () => { S.hsil = true; }, true); });
     document.querySelectorAll('[data-hk]').forEach((b) => {
       b.onclick = () => {
         const pas = b.dataset.hkk === 'pasife_al', ad = b.dataset.hka;
@@ -1944,7 +1953,7 @@
     const degis = () => {
       if (d.hesap) { SO.hesap = d.hesap; SO.bolum = 'gonderi'; SO.secili = null; }
       else if (d.hesapcik) { SO.hesap = null; SO.secili = null; }
-      else if (d.bolum) { SO.bolum = d.bolum; SO.secili = null; }
+      else if (d.bolum) { SO.bolum = d.bolum; SO.secili = null; if (d.bolum === 'istatistik') siYukle(); }
       else if (d.gonderi) { SO.secili = d.gonderi; SO.ay = d.gonderi.slice(0, 7); SO.duzenle = null; SO.durum = ''; }
       soCiz();
     };
@@ -1988,6 +1997,52 @@
     return '<h3 class="so-baslik">Sıradaki paylaşımlar</h3><div class="so-izgara">' + (sira.length ? sira.map((s) => soIzgaraKutu(s, h)).join('') : '<p class="so-bos">Sırada paylaşım yok. Yukarıdan ekleyebilirsin.</p>') + '</div>' +
       '<h3 class="so-baslik">Paylaşılanlar</h3><div class="so-izgara">' + (gecen.length ? gecen.map((s) => soIzgaraKutu(s, h)).join('') : '<p class="so-bos">Henüz paylaşılan gönderi yok. Meta bağlandığında ilk paylaşım burada görünür.</p>') + '</div>';
   }
+  /* Instagram istatistikleri (2026-12-24): 'sosyal-veri' bulut fonksiyonu 6 saatte bir doldurur; burası yalnız okur. */
+  async function siYukle() {
+    if (DEMO) SO.ist = siDemo();
+    else {
+      const [g, o] = await Promise.all([
+        S.db.from('sosyal_gonderi').select('id,tur,metin,baglanti,paylasma,sayilar,guncel').order('paylasma', { ascending: false }).limit(200),
+        S.db.from('sosyal_olcum').select('kimlik,gun,sayilar').in('kimlik', ['hesap', 'profil', 'kitle']).gte('gun', soGunEkle(soBugun(), -30)).order('gun')
+      ]);
+      SO.ist = g.error || o.error ? { hata: true } : { gonderi: g.data, olcum: o.data };
+    }
+    if (SO.bolum === 'istatistik' && SO.el) soCiz();
+  }
+  function siDemo() {
+    const b = soBugun(), olcum = [...Array(30)].map((_, i) => ({ kimlik: 'hesap', gun: soGunEkle(b, i - 29), sayilar: { views: 100 + i * 10, total_interactions: 9, profile_views: 14, website_clicks: 2, views_tur: { AD: i > 25 ? 60 : 0, REELS: 40 }, takip: { FOLLOWER: 3, NON_FOLLOWER: 1 } } }));
+    return { gonderi: [{ id: '1', tur: 'REELS', metin: 'Örnek Reels', baglanti: 'https://www.instagram.com/', paylasma: b + 'T09:00:00Z', sayilar: { views: 20700, likes: 96, saved: 12, shares: 8 }, guncel: new Date().toISOString() }, { id: '2', tur: 'FEED', metin: 'Örnek post', baglanti: '', paylasma: soGunEkle(b, -3) + 'T09:00:00Z', sayilar: { views: 182, likes: 7 }, guncel: new Date().toISOString() }],
+      olcum: [...olcum, { kimlik: 'profil', gun: b, sayilar: { takipci: 300 } }, { kimlik: 'kitle', gun: b, sayilar: { takipci_city: { 'Kuşadası, Aydın': 120, 'İzmir, İzmir': 40 }, takipci_age: { '25-34': 90, '35-44': 110 } } }] };
+  }
+  const SI_SATIR = [['Görüntülenme', (s) => s.views], ['Reklamdan görüntülenme', (s) => s.views_tur && (s.views_tur.AD || 0)], ['Etkileşim', (s) => s.total_interactions], ['Profil ziyareti', (s) => s.profile_views],
+    ['Siteye dokunma', (s) => s.website_clicks], ['Yeni takipçi', (s) => s.takip && (s.takip.FOLLOWER || 0)], ['Takipten çıkan', (s) => s.takip && (s.takip.NON_FOLLOWER || 0)]];
+  const siSayi = (v) => (v == null ? '—' : Number(v).toLocaleString('tr-TR'));
+  // Hiç ölçüm yoksa null (0 ile karışmasın)
+  const siTopla = (gunler, al) => gunler.reduce((t, x) => { const v = al(x.sayilar); return v == null ? t : (t || 0) + +v; }, null);
+  function siTablo(bas, satirlar) {
+    return '<div class="so-kay"><table class="so-tablo"><thead><tr>' + bas.map((x) => '<th scope="col">' + x + '</th>').join('') + '</tr></thead><tbody>' +
+      satirlar.map((s) => '<tr>' + s.map((x, i) => (i ? '<td>' + x + '</td>' : '<th scope="row">' + x + '</th>')).join('') + '</tr>').join('') + '</tbody></table></div>';
+  }
+  function siCiz(d) {
+    if (!d) return '<p class="so-bos">Yükleniyor…</p>';
+    if (d.hata) return '<p class="so-bos">İstatistikler okunamadı. Sayfayı yenile.</p>';
+    if (!d.gonderi.length && !d.olcum.length) return '<p class="so-bos">Henüz veri yok. Instagram bağlantısı kurulunca burada görünür.</p>';
+    const b = soBugun(), hesap = d.olcum.filter((x) => x.kimlik === 'hesap'), son = (k) => (d.olcum.filter((x) => x.kimlik === k).pop() || { sayilar: {} }).sayilar;
+    const g7 = hesap.filter((x) => x.gun > soGunEkle(b, -7)), g30 = hesap.filter((x) => x.gun > soGunEkle(b, -30));
+    const guncel = d.gonderi.map((x) => x.guncel).sort().pop(), kitle = son('kitle');
+    let h = '<h3 class="so-baslik">Hesap · ' + siSayi(son('profil').takipci) + ' takipçi</h3>' +
+      siTablo(['', 'Son 7 gün', 'Son 30 gün'], SI_SATIR.map(([ad, al]) => [ad, siSayi(siTopla(g7, al)), siSayi(siTopla(g30, al))])) +
+      '<h3 class="so-baslik">En çok görülen 10 paylaşım</h3>' +
+      siTablo(['Paylaşım', 'İzlenme', 'Beğeni', 'Kayıt'], d.gonderi.slice().sort((x, y) => (+y.sayilar.views || 0) - (+x.sayilar.views || 0)).slice(0, 10).map((x) => {
+        const ad = esc((x.metin || 'Yazısız').replace(/\s+/g, ' ').slice(0, 60)), alt = '<small>' + esc(soTarihKisa(new Date(x.paylasma).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' }))) + ' · ' + ({ REELS: 'Reels', STORY: 'Hikâye' }[x.tur] || 'Post') + '</small>';
+        return [(/^https:\/\/www\.instagram\.com\//.test(x.baglanti || '') ? '<a href="' + esc(x.baglanti) + '" target="_blank" rel="noopener">' + ad + '</a>' : ad) + alt, ...['views', 'likes', 'saved'].map((k) => siSayi(x.sayilar[k]))];
+      })) +
+      '<h3 class="so-baslik">Gün gün</h3>' + siTablo(['Gün', 'Görüntülenme', 'Reklamdan', 'Profil', 'Siteye'], hesap.slice(-14).reverse().map((x) => [esc(soTarihKisa(x.gun)), ...[0, 1, 3, 4].map((i) => siSayi(SI_SATIR[i][1](x.sayilar)))]));
+    [['takipci_city', 'Takipçilerin şehri'], ['takipci_age', 'Takipçilerin yaşı']].forEach(([k, ad]) => {
+      if (kitle[k]) h += '<h3 class="so-baslik">' + ad + '</h3>' + siTablo([k === 'takipci_age' ? 'Yaş' : 'Şehir', 'Kişi'], Object.entries(kitle[k]).sort((x, y) => (k === 'takipci_age' ? x[0].localeCompare(y[0]) : y[1] - x[1])).slice(0, 8).map(([a, v]) => [esc(a), siSayi(v)]));
+    });
+    return h + '<p class="so-bilgi">' + (guncel ? 'Son güncelleme: ' + esc(new Date(guncel).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })) + '. ' : '') + 'Instagram son iki günün sayılarını sonradan düzeltebilir. Paylaşım sayılarına reklam dahil değildir.</p>';
+  }
   function soCiz() {
     if (!SO.el || !S.ekip) return;
     const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
@@ -2005,7 +2060,7 @@
       (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
         '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label><button class="btn" data-seyrelt="1">2 günde bire diz</button></div>' : '') +
       (SO.durum ? '<p role="status" class="so-durum">' + esc(SO.durum) + '</p>' : '') +
-      '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
+      '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ...(DEMO && h.id === 'ig' /* canlıda gizli: Meta anahtarı ve yayın onayı bekliyor */ ? [['istatistik', 'İstatistik']] : []), ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
         '<button role="tab" aria-selected="' + (bolum === k) + '" data-bolum="' + k + '">' + ad + '</button>').join('') + '</div></div>';
     const ayrinti = (geri) => '<button class="btn so-geri" data-geri="1">← ' + geri + '</button><div class="kart">' + soAyrinti() + '</div>';
     if (bolum === 'gonderi') {
@@ -2015,6 +2070,7 @@
       if (genis) ht += '<div class="so-duzen"><div class="kart">' + soTakvim() + '</div><div class="kart so-sag">' + soAyrinti() + '</div></div>';
       else ht += SO.secili ? ayrinti('Takvim') : '<div class="kart">' + soTakvim() + '</div>';
     }
+    if (bolum === 'istatistik') ht += '<div class="kart">' + siCiz(SO.ist) + '</div>';
     SO.el.innerHTML = ht;
     if (bolum === 'gorev') { SO.el.appendChild(SO.tk); soTakipCiz(); }   // yapılacaklar kendi başına çizilir
     if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
