@@ -11,7 +11,7 @@
   const YENILIK = {
     surum: '2026-12-25', tarih: '25 Aralık',
     maddeler: [
-      ['Videolar bölümü geldi. ', 'Sosyal > Videolar: ham çekimi yükle, bilgisayardan indir, bitmiş videonun linkini ver.'],
+      ['Videolar bölümü geldi. ', 'Sosyal > Videolar: ham çekimi yükle, bilgisayardan indir, bitmiş videoyu metniyle Instagram\'a gönder ya da linkini ver.'],
       ['Kepli Bey durumu gösteriyor. ', 'Yeni talep, geciken talep, SOS, ödeme ve müsait şoför olmaması tek bakışta anlaşılır.'],
       ['Özet sadeleşti. ', 'Yapılacaklar tek listede, sayılar satırın sağında.']
     ]
@@ -2110,6 +2110,7 @@
     if (islem === 'basla') { const is_id = g.is_id || 'i' + Date.now(), id = 'd' + Date.now(); if (!g.is_id) D.isler.unshift({ id: is_id, ad: g.is_ad }); D.dosyalar.push({ id, is_id, tur: g.tur, ad: g.ad, boyut: g.boyut, durum: 'yukleniyor', sor: soGunEkle(soBugun(), 15), eklenme: new Date().toISOString() }); return { id, is_id, oturum: 'demo' }; }
     if (islem === 'bitir') d.durum = 'tamam';
     if (islem === 'link') d.link = g.ac;
+    if (islem === 'metin') d.metin = g.metin;
     if (islem === 'ertele') d.sor = soGunEkle(soBugun(), 15);
     if (islem === 'sil') { D.dosyalar = D.dosyalar.filter((x) => x !== d); D.isler = D.isler.filter((x) => D.dosyalar.some((y) => y.is_id === x.id)); }
     if (islem === 'indir' || islem === 'bagla') throw new Error('Demoda bu işlem yapılmaz.');
@@ -2177,7 +2178,7 @@
     const gorun = () => { if (!document.hidden) kal(); };   // ekran kilidi, sayfa gizlenince kendiliğinden düşer
     const uyar = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', uyar); document.addEventListener('visibilitychange', gorun); kal();
-    const hatalar = [];
+    const hatalar = []; let sonHazir = null;
     while (VD.sira.length) {
       const s = VD.sira.shift(), f = s.f;
       VD.yuk = { ad: f.name, oran: 0, kalan: VD.sira.length }; VD.durum = ''; vdYenile();
@@ -2192,14 +2193,17 @@
           if (!await vdParcala(o.oturum, f, ilerle)) throw new Error('Drive yüklemeyi kabul etmedi.');
         }
         await vdApi('bitir', { id: o.id });
-        biten++;
+        biten++; if (s.tur === 'hazir') sonHazir = o.id;
       } catch (e) { hatalar.push(f.name + ': ' + e.message); }
     }
     VD.yuk = null;
     window.removeEventListener('beforeunload', uyar); document.removeEventListener('visibilitychange', gorun);
     if (kilit) kilit.release().catch(() => {});
     VD.durum = [biten ? biten + ' video Drive\'a yüklendi.' : '', ...hatalar].filter(Boolean).join(' ');
-    vdYukle();
+    await vdYukle();
+    // Bitmiş video yüklenince metni hemen sorulur; kullanıcı başka yere geçtiyse araya girilmez
+    const h = sonHazir && VD.d && VD.d.dosyalar.find((x) => x.id === sonHazir);
+    if (h && !hatalar.length && SO.hesap === 'video' && SO.el.isConnected && !$('detayPerde')) vdIg(h);
   }
   function vdOran() {
     const e = $('vdOran'); if (!e) return;
@@ -2256,6 +2260,7 @@
       if (!d) return;
       if (is === 'indir') return await vdIndir(d);
       if (is === 'paylas') return await vdPaylas(d);
+      if (is === 'ig') return vdIg(d);
       if (is === 'link') {
         if (!confirm('Bu videonun linki açılsın mı?\n\nLinke sahip olan herkes "' + d.ad + '" videosunu izleyip indirebilir. Ham çekimler ve diğer videolar görünmez. İstediğin an kapatabilirsin.')) return;
         b.disabled = true; await vdApi('link', { id: d.id, ac: true }); d.link = true; vdSoy('Link açıldı.');
@@ -2268,14 +2273,59 @@
       }
     } catch (e) { vdSoy(e.message); }
   }
+  /* Meta'nın paylaşma izni gelene kadar: telefonda paylaşım menüsü (Instagram'ı kullanıcı seçer), diğerlerinde indir + metni yapıştır.
+     Kendiliğinden hiçbir şey paylaşılmaz. */
+  function vdIg(d) {
+    const p = pencere('<h3>Instagram\'a gönder</h3><div class="alt">' + esc(d.ad) + ', ' + vdBoy(d.boyut) + '</div>' +
+      '<label class="ky-et" for="igMetin">Metin ve hashtag\'ler</label><textarea id="igMetin" class="ky-alan" rows="9" maxlength="2200" placeholder="Bu videoyu anlatan metin, altına hashtag\'ler">' + esc(d.metin || '') + '</textarea>' +
+      '<div class="ig-alt"><span id="igDurum" role="status"></span><span id="igSay"></span></div>' +
+      '<button class="btn yesil" id="igGit" style="margin-top:12px">Instagram\'a gönder</button>');
+    const m = p.querySelector('#igMetin'), git = p.querySelector('#igGit'), yaz = (t) => { p.querySelector('#igDurum').textContent = t; };
+    const say = () => { p.querySelector('#igSay').textContent = (m.value.match(/#[^\s#]+/g) || []).length + ' hashtag, ' + m.value.length + '/2200'; };
+    const kaydet = async () => {
+      if (m.value === (d.metin || '')) return;
+      const v = m.value;
+      try { await vdApi('metin', { id: d.id, metin: v }); d.metin = v; const y = VD.d.dosyalar.find((x) => x.id === d.id); if (y) y.metin = v; yaz('Metin kaydedildi'); vdYenile(); }
+      catch (e) { yaz('Metin kaydedilemedi: ' + e.message); }
+    };
+    say(); m.oninput = say; m.onchange = kaydet;
+    const telefon = matchMedia('(pointer:coarse)').matches && !!navigator.canShare && !window.ReactNativeWebView;
+    let hazir = null;
+    git.onclick = async () => {
+      if (!m.value.trim() && !confirm('Metin boş. Yine de gönderilsin mi?')) return;
+      const kopya = navigator.clipboard ? navigator.clipboard.writeText(m.value).then(() => true, () => false) : Promise.resolve(false);   // dokunma izni sürerken
+      git.disabled = true;
+      try {
+        if (hazir) { try { await navigator.share({ files: [hazir] }); } catch (e) { if (e.name !== 'AbortError') throw new Error('Paylaşım menüsü açılamadı, "İndir" ile kaydedip Instagram\'dan ekle.'); } return; }
+        const k = kaydet();
+        if (!telefon) {
+          const indi = vdIndir(d);
+          yaz(await kopya ? 'Metin kopyalandı. Video inince Instagram\'da yeni gönderi aç, videoyu seç, metni yapıştır.' : 'Metni elle kopyala. Video inince Instagram\'da yeni gönderi aç.');
+          await Promise.all([indi, k]); return;
+        }
+        if (d.boyut > 200 * 2 ** 20) throw new Error('Bu video telefondan göndermek için büyük (en çok 200 MB).');
+        yaz('Video hazırlanıyor');
+        const a = await vdApi('indir', { id: d.id, dogrudan: true }), r = await fetch(a.adres, { headers: { Authorization: 'Bearer ' + a.anahtar } });
+        if (!r.ok) throw new Error('Video alınamadı, yeniden dene.');
+        const parca = []; let boy = 0;
+        for (const o = r.body.getReader(); ;) { const { done, value } = await o.read(); if (done) break; parca.push(value); boy += value.length; git.textContent = 'Hazırlanıyor %' + Math.floor(boy / d.boyut * 100); }
+        if (boy !== d.boyut) throw new Error('Video yarım geldi, yeniden dene.');
+        const f = new File(parca, d.ad, { type: /\.mov$/i.test(d.ad) ? 'video/quicktime' : 'video/mp4' });
+        if (!navigator.canShare({ files: [f] })) throw new Error('Bu telefon videoyu doğrudan gönderemiyor. "İndir" ile kaydedip Instagram\'dan ekle.');
+        hazir = f; await k;
+        yaz(await kopya ? 'Metin kopyalandı. Açılan listeden Instagram\'ı seç, açıklamaya yapıştır.' : 'Açılan listeden Instagram\'ı seç.');
+      } catch (e) { yaz(e.message); }
+      finally { git.disabled = false; git.textContent = hazir ? 'Hazır, Instagram\'ı aç' : 'Instagram\'a gönder'; }
+    };
+  }
   function vdSatir(d) {
     const dg = (is, ad, ek) => '<button class="vd-d' + (ek || '') + '" data-vd="' + is + '" data-vid="' + esc(d.id) + '">' + ad + '</button>';
     const suruyor = VD.yuk && VD.yuk.id === d.id, soru = vdSor().includes(d);
-    return '<div class="vd-dosya' + (soru ? ' soru' : '') + '"><div class="vd-ad"><b>' + esc(d.ad) + '</b><small>' + vdBoy(d.boyut) + ', ' + esc(soTarihKisa(String(d.eklenme).slice(0, 10))) + (d.link ? ', link açık' : '') + '</small></div>' +
+    return '<div class="vd-dosya' + (soru ? ' soru' : '') + '"><div class="vd-ad"><b>' + esc(d.ad) + '</b><small>' + vdBoy(d.boyut) + ', ' + esc(soTarihKisa(String(d.eklenme).slice(0, 10))) + (d.link ? ', link açık' : '') + '</small>' + (d.metin ? '<p class="vd-metin">' + esc(d.metin) + '</p>' : '') + '</div>' +
       (d.durum !== 'tamam' ? (suruyor ? '<p class="vd-not">Yükleniyor</p>' : '<p class="vd-not">Yarım kaldı. Aynı videoyu yeniden seç, kaldığı yerden sürer.</p><div class="vd-ds">' + dg('sil', 'Sil', ' kirmizi') + '</div>')
         : (soru ? '<p class="vd-not">Bu ham video 15 gündür Drive\'da. Silinsin mi?</p>' : '') + '<div class="vd-ds">' +
           dg('indir', VD.indir && VD.indir.id === d.id ? 'İniyor %' + VD.indir.oran : 'İndir') +
-          (d.tur === 'hazir' ? (d.link ? dg('paylas', 'Linki gönder', ' ana') + dg('kapat', 'Linki kapat') : dg('link', 'Link ver', ' ana')) : '') +
+          (d.tur === 'hazir' ? dg('ig', 'Instagram\'a gönder', ' ana') + (d.link ? dg('paylas', 'Linki gönder') + dg('kapat', 'Linki kapat') : dg('link', 'Link ver')) : '') +
           (soru ? dg('ertele', '15 gün daha kalsın') : '') + dg('sil', 'Sil', ' kirmizi') + '</div>') + '</div>';
   }
   const vdSecici = (yazi, tur, is_id, sinif) => '<label class="' + sinif + '" tabindex="0" role="button">' + yazi + '<input type="file" accept="video/*" multiple hidden data-vdyuk="' + tur + '"' + (is_id ? ' data-vdis="' + esc(is_id) + '"' : '') + '></label>';
@@ -2331,6 +2381,10 @@
     { ad: 'Maç günü', hedef: 'musteri', zaman: 'Büyük maç günleri, maçtan 2 saat önce', baslik: 'Maç keyfi var, dönüş derdi yok ⚽', mesaj: 'Maçı arkadaşlarınla izle, golü doya doya kutla. Eve dönüşte direksiyon bizde.' },
     { ad: 'Seni bekleyenler', hedef: 'musteri', zaman: 'Pazar 19:00', baslik: 'Evde seni bekleyenler var ❤️', mesaj: 'Bir kadeh bile dikkati dağıtır. İçtiysen direksiyona geçme, Şoför Bey\'i çağır; sağ salim evde ol.' },
     { ad: 'Yılbaşı', hedef: 'musteri', zaman: '31 Aralık 18:00', baslik: 'Yılbaşı gecesi direksiyon bizde 🎄', mesaj: 'Yeni yıla güvenle gir. Gece dönüşün için şoförünü şimdiden ayırt; MEMNUNOLDUK koduyla %20 indirim seni bekliyor.' },
+    { ad: 'Yılbaşı: erken ayırt', hedef: 'musteri', zaman: '20-26 Aralık 12:00', baslik: 'Yılbaşı gecesi şoförler erken doluyor ⏳', mesaj: 'Yılbaşı gecesi şoför talebi çok artar. Son güne bırakma; dönüş saatini seç, şoförünü şimdiden uygulamadan ayırt.' },
+    { ad: 'Yılbaşı: yerini ayırt', hedef: 'musteri', zaman: '27 Aralık 19:00', baslik: 'Restoranı ayırttın, şoförünü de ayırt 🥂', mesaj: 'Masan hazırsa dönüşün de hazır olsun. Yılbaşı gecesi için Şoför Bey\'i şimdiden ayırt, gece yarısı beklemeden evine dön.' },
+    { ad: 'Yılbaşı: son günler', hedef: 'musteri', zaman: '29 Aralık 12:00', baslik: 'Yılbaşına 2 gün kaldı, yerini kaptırma 🎆', mesaj: 'Yılbaşı gecesi için ayırtmalar hızla doluyor. Birkaç dokunuşla şoförünü ayırt, gece boyunca kafan rahat olsun.' },
+    { ad: 'Yılbaşı: bugün son', hedef: 'musteri', zaman: '31 Aralık 12:00', baslik: 'Bu gece dönüşün belli mi? 🎄', mesaj: 'Akşam planın belli mi? Dönüşü şansa bırakma; yılbaşı gecesi şoförünü şimdi ayırt, yeni yıla güvenle gir.' },
     { ad: 'Şoför: hafta sonu', hedef: 'sofor', zaman: 'Cuma 17:00', baslik: 'Hafta sonu yoğunluğu geliyor 🚗', mesaj: 'Cuma ve cumartesi gecesi talepler artıyor. Uygulamayı açık tut, çevrimiçi ol, daha çok iş al.' },
     { ad: 'Şoför: teşekkür', hedef: 'sofor', zaman: 'Pazar 20:00', baslik: 'Emeğin için teşekkürler 🙏', mesaj: 'Bu hafta da misafirlerimizi güvenle evlerine ulaştırdın. Şoför Bey ailesi olarak teşekkür ederiz.' },
     { ad: 'Yorgunsun', hedef: 'musteri', zaman: 'Hafta içi 22:00', baslik: 'Göz kapakların ağır mı? 😴', mesaj: 'Uzun bir günün ardından yorgunken direksiyona geçme. Şoför Bey gelsin, sen arka koltukta dinlen.' },
