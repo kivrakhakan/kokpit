@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ŞB Kokpit">
 <!-- Yalnız bu adreslerden kod/veri. Aşağıdaki satır içi script değişirse sha256 da değişmeli (panel-testi.mjs denetler). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WM7Pg4f/DvzGaKSwaiCefJ1Os8GsGkBUM77V+pT4XwI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://yajzvvvygskkhbvxghrc.supabase.co https://soforbey.com https://*.tile.openstreetmap.org; media-src 'self' blob: https://yajzvvvygskkhbvxghrc.supabase.co; connect-src 'self' https://yajzvvvygskkhbvxghrc.supabase.co wss://yajzvvvygskkhbvxghrc.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WM7Pg4f/DvzGaKSwaiCefJ1Os8GsGkBUM77V+pT4XwI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://yajzvvvygskkhbvxghrc.supabase.co https://soforbey.com https://*.tile.openstreetmap.org; media-src 'self' blob: https://yajzvvvygskkhbvxghrc.supabase.co; connect-src 'self' https://yajzvvvygskkhbvxghrc.supabase.co wss://yajzvvvygskkhbvxghrc.supabase.co https://www.googleapis.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikon-192.png">
 <link rel="apple-touch-icon" href="ikon-180.png">
@@ -460,6 +460,23 @@ body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
 @keyframes acKirp{0%,100%{opacity:1;transform:none}24%,72%{opacity:1;transform:scaleY(.1)}}
 @keyframes acYazi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.ac-logo *,.ac-yazi{animation:none!important;opacity:1!important}}
+/* Videolar (2026-12-25) */
+.vd-giris{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;text-align:left;font:inherit;color:var(--yazi);cursor:pointer;padding:18px}
+.vd-giris b{display:block;font-size:19px}.vd-giris small{color:var(--soluk);font-size:14px}.vd-giris i{font-style:normal;font-size:26px;color:var(--soluk)}
+.vd-ust h2{margin:6px 0 4px;font-size:26px}.vd-ust p{margin:0 0 14px;color:var(--soluk)}.vd-ust .so-durum{color:var(--yazi);margin:12px 0 0;overflow-wrap:anywhere}
+.vd-yukle{display:block;text-align:center;box-sizing:border-box;cursor:pointer;font-size:17px;padding:15px}
+.vd-alan{margin-top:16px}.vd-alan span,.vd-yuk span{display:block;flex:1;height:8px;border-radius:8px;background:var(--cizgi);overflow:hidden}
+.vd-alan i,.vd-yuk i{display:block;height:100%;background:var(--yesil)}.vd-alan.dolu i{background:var(--turuncu)}
+.vd-alan small,.vd-yuk small{display:block;margin-top:6px;color:var(--soluk);font-size:13.5px;overflow-wrap:anywhere}
+.vd-yuk{margin-top:16px}.vd-yuk div{display:flex;align-items:center;gap:10px;margin-top:6px}.vd-yuk b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.vd-is h2{margin:0;font-size:20px;overflow-wrap:anywhere}.vd-is h3{margin:18px 0 6px;font-size:14px;color:var(--soluk);font-weight:600}
+.vd-dosya{padding:10px 0;border-top:1px solid var(--cizgi)}.vd-dosya.soru{margin:0 -10px;padding:10px;border:0;border-radius:12px;background:#f5b0412a}
+.vd-ad b{display:block;overflow-wrap:anywhere}.vd-ad small{color:var(--soluk);font-size:13.5px}
+.vd-not{margin:4px 0;color:var(--soluk)}.vd-dosya.soru .vd-not{color:var(--yazi)}
+.vd-ds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.vd-d{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid var(--cizgi);border-radius:12px;background:none;color:var(--yazi);font:700 15px Barlow,system-ui,sans-serif;cursor:pointer}
+.vd-d.ana{background:var(--yazi);color:var(--kart);border-color:var(--yazi)}.vd-d.kirmizi{color:var(--kirmizi);margin-left:auto}.vd-d:disabled{opacity:.5}
+.vd-ek{margin-top:8px}.vd-d:focus-visible,.vd-yukle:focus-visible,.vd-giris:focus-visible{outline:3px solid var(--yesil);outline-offset:2px}
 </style>
 <script>
 (function () {
@@ -484,6 +501,6 @@ body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
 <script src="kutuphane/supabase-js-2.121.0.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261224kep"></script>
+<script src="app.js?v=20261225video"></script>
 </body>
 </html>
