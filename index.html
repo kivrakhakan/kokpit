@@ -231,7 +231,8 @@ button.satir{width:100%;background:none;border:0;color:inherit;font:inherit;text
 .so-p-say .az b{color:var(--kirmizi)}.so-p-say .yeni b{color:var(--kirmizi)}
 .so-profil .so-ekle{margin-top:12px}
 .so-durum{margin:8px 0 0;font-weight:700}
-.so-sekmeler{display:flex;margin:16px -14px -14px;border-top:1px solid var(--cizgi)}
+.so-kay{overflow-x:auto;margin-bottom:22px}.so-tablo{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.so-tablo th,.so-tablo td{padding:8px 6px;border-top:1px solid var(--cizgi);text-align:right;vertical-align:top}.so-tablo thead th{border:0;color:var(--soluk);font-size:12px;font-weight:600}.so-tablo th:first-child{text-align:left;font-weight:600}.so-tablo a{color:inherit}.so-tablo small{display:block;color:var(--soluk);font-weight:400}
+ .so-sekmeler{display:flex;margin:16px -14px -14px;border-top:1px solid var(--cizgi)}
 .so-sekmeler button{flex:1;border:0;background:none;padding:13px 6px;font:700 15px Barlow,system-ui,sans-serif;color:var(--soluk);border-bottom:3px solid transparent;cursor:pointer}
 .so-sekmeler button[aria-selected=true]{color:var(--yazi);border-bottom-color:var(--yesil)}
 .so-baslik{margin:4px 0 10px;font-size:16px}.so-baslik+.so-izgara{margin-bottom:22px}
@@ -265,7 +266,7 @@ mark{background:#00b62133;color:inherit;border-radius:3px;padding:0 1px}
 @media (prefers-color-scheme:dark){.ky-tur,.ky-durum{color:#5ee27a}.ky-tur.ky-ilan{background:#33280d;color:#f5c66b}.ky-tur.ky-uye{background:#1d2140;color:#b9bdff}.ky-durum.kapali{background:#3a1419;color:#ff9aa5}}
 .kume.mesgul{background:#d9620a;box-shadow:0 0 0 5px #d9620a55,0 3px 0 #8a3c00}
 .bant{margin:0 -16px 4px;padding:calc(10px + env(safe-area-inset-top)) 16px 34px;background:var(--yesil);color:#fff;position:relative;overflow:hidden}
-.bant::after{content:"";position:absolute;left:-12%;right:-12%;bottom:-1px;height:30px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
+.bant::after{content:"";position:absolute;left:-12%;right:-12%;bottom:-2px;height:31px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
 .bant header{margin:0;position:relative;z-index:1}
 .bant header h1{font-size:21px;font-weight:800}.bant header small,.bant .saat{color:#ffffffd9}
 .bant .logo{box-shadow:0 0 0 2px #ffffff55}
@@ -374,7 +375,26 @@ input,textarea{background:var(--kart);border-color:var(--cizgi)}
 #v2Dugme:hover{filter:brightness(1.1)}#v2Dugme:focus-visible{outline:3px solid #ffc61a;outline-offset:3px}
 #v2Dugme.yukleniyor{animation:v2nefes .7s ease-in-out infinite alternate}@keyframes v2nefes{to{opacity:.45}}
 body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
-@media (prefers-reduced-motion:reduce){#v2Dugme,#v2Dugme.yukleniyor{transition:none;animation:none}}</style>
+@media (prefers-reduced-motion:reduce){#v2Dugme,#v2Dugme.yukleniyor{transition:none;animation:none}}
+/* Özet: Kepli Bey durumu gösterir, kutu yok (2026-12-24) */
+.durum.ana.kp.kp{background:none;color:var(--yazi);box-shadow:none;border-radius:0;padding:0;margin:0 0 18px;overflow:visible;text-align:center;display:block}
+.durum.ana.kp.kp::before,.durum.ana.kp.kp::after{display:none}
+.kp-yer{height:210px;margin:-6px 0 6px;display:flex;align-items:center;justify-content:center}
+.kp-yer img{width:280px;height:210px;object-fit:contain}
+.durum.ana.kp.kp b{font-size:34px;font-weight:800;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.durum.ana.kp.kp p{color:var(--soluk);font-size:16px;font-weight:500;margin:0 0 6px}
+.durum.ana.kp.kp .rota{justify-content:center}.durum.ana.kp.kp .rota span{color:var(--yazi);font-weight:600}
+.durum.ana.kp.kp .rota i{background:var(--yesil)}.durum.ana.kp.kp .rota s{box-shadow:inset 0 0 0 2.5px var(--yesil)}.durum.ana.kp.kp .rota .hat{background:var(--cizgi)}
+.durum.ana.kp.kp .sus{margin:0 0 6px;font-size:14px}
+.durum.ana.kp.kp .ikili{gap:10px;margin-top:14px}
+.durum.ana.kp.kp .btn{min-height:50px;border-radius:25px;font-size:16px;box-shadow:none;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.durum.ana.kp.kp .btn.saydam{background:var(--cizgi);color:var(--yazi)}.durum.ana.kp.kp .btn.beyaz{background:var(--yazi);color:var(--bg)}
+.durum.ana.kp.kp.sos-ana .btn.beyaz{background:#d5152a;color:#fff}
+.durum.ana.kp.kp.ikinci{border-top:1px solid var(--cizgi);padding-top:18px}.durum.ana.kp.kp.ikinci b{font-size:25px}
+.kp-liste{margin:0 0 18px}.kp-liste .satir.yap{min-height:62px;padding:8px 0;border:0;border-radius:0;background:none}
+.kp-liste .satir.yap+.satir.yap{border-top:1px solid var(--cizgi)}
+.kp-liste .ad{font-size:16.5px;font-weight:700}.kp-liste .ad small{font-size:14px;font-weight:500}
+.kp-n{font:700 24px/1 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -464,6 +484,6 @@ body.v2-acik #uygulama,body.v2-acik #v2Dugme{display:none}
 <script src="kutuphane/dayjs-1.11.23-tr.js"></script>
 <script src="kutuphane/supabase-js-2.121.0.js"></script>
 <script src="config.js?v=20261122"></script>
-<script src="app.js?v=20261224v2e"></script>
+<script src="app.js?v=20261224kep"></script>
 </body>
 </html>
