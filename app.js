@@ -9,8 +9,9 @@
   const DEMO = /[?&]demo=1/.test(location.search);
   // Panelin "Yenilikler" kartı (her yeni sürümde surum değişir, maddeler yenilenir)
   const YENILIK = {
-    surum: '2026-12-24', tarih: '24 Aralık',
+    surum: '2026-12-25', tarih: '25 Aralık',
     maddeler: [
+      ['Videolar bölümü geldi. ', 'Sosyal > Videolar: ham çekimi yükle, bilgisayardan indir, bitmiş videonun linkini ver.'],
       ['Kepli Bey durumu gösteriyor. ', 'Yeni talep, geciken talep, SOS, ödeme ve müsait şoför olmaması tek bakışta anlaşılır.'],
       ['Özet sadeleşti. ', 'Yapılacaklar tek listede, sayılar satırın sağında.']
     ]
@@ -343,9 +344,11 @@
     // 90 gün kala listede, 30 gün kala listenin başında ve her sekmede kırmızı şerit.
     const alanGun = Math.ceil((ALAN_BITIS - now) / 86400000);
     if (alanGun <= 90) yap[alanGun <= 30 ? 'unshift' : 'push'](['uyari', alanGun > 0 ? 'soforbey.com alan adının süresi ' + alanGun + ' gün sonra bitiyor (10 Ağustos 2027): yenileyin' : 'soforbey.com alan adının SÜRESİ DOLDU: hemen yenileyin', '#ozet']);
+    const vs = vdSor().length;
+    if (vs || vdDolu()) yap.push(['uyari', vs ? vs + ' ham video 15 gündür Drive\'da: silinsin mi?' : 'Drive dolmak üzere', '#video', vs ? 'Ham video' : 'Drive dolmak üzere', vs ? 'Silinsin mi?' : 'Eski hamları sil', vs]);
     if (yap.length) {
       h += '<div class="kp-liste">' + yap.map((y) =>
-        (y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') +
+        (y[2] === '#video' ? '<a class="satir yap" href="#" data-sekme="sosyal" data-video="1">' : y[2] === '#karne' ? '<a class="satir yap" href="#" data-sekme="karne">' : y[2] === '#destek' ? '<a class="satir yap" href="#" data-sekme="destek">' : '<a class="satir yap" href="' + ADMIN + y[2] + '" target="_blank" rel="noopener">') +
         '<div class="ad">' + esc(y[3] || y[1]) + (y[4] ? '<small>' + esc(y[4]) + '</small>' : '') + '</div>' + (y[5] ? '<span class="kp-n">' + esc(y[5]) + '</span>' : '<span class="ok">›</span>') + '</a>').join('') + '</div>';
     }
 
@@ -746,7 +749,7 @@
     if ($('bildirimAc')) $('bildirimAc').onclick = bildirimAc;
     if ($('bildAyar')) $('bildAyar').onclick = () => window.ReactNativeWebView.postMessage('bildirim-ayar');
     document.querySelectorAll('[data-karne]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); sekmeAc('karne'); }; });
-    document.querySelectorAll('[data-sekme]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); sekmeAc(a.dataset.sekme); }; });
+    document.querySelectorAll('[data-sekme]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); if (a.dataset.video) SO.hesap = 'video'; sekmeAc(a.dataset.sekme); if (a.dataset.video) vdYenile(); }; });
     if (B === 'karne') karneBagla();
     if (S.ata) cizAta();
     if ($('turAc')) $('turAc').onclick = () => turBaslat();
@@ -1769,11 +1772,13 @@
     SO.tk = document.createElement('div');
     if (!SO.ay) SO.ay = soBugun().slice(0, 7);
     if (DEMO && !SO.satirlar.length) SO.satirlar = soDemo();
+    if (DEMO) vdYukle();
     SO.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (soYaziyor()) document.activeElement.blur();   // düğmeye basınca yazma biter, yoksa yeniden çizim bekler
       const s = SO.satirlar.find((x) => x.id === b.dataset.id);
-      if (b.dataset.hesap || b.dataset.hesapcik || b.dataset.bolum || b.dataset.gonderi) soGez(b.dataset);
+      if (b.dataset.vd) vdBas(b);
+      else if (b.dataset.hesap || b.dataset.hesapcik || b.dataset.bolum || b.dataset.gonderi) soGez(b.dataset);
       else if (b.dataset.kare) bildir(b.dataset.kare);
       else if (b.dataset.st) { const i = SO_TAKIP[+b.dataset.st]; tikle({ no: soTakipNo(i), ad: i[2] }, b); }
       else if (b.dataset.ay) { const [y, m] = SO.ay.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + +b.dataset.ay, 1)); SO.ay = d.toISOString().slice(0, 7); soCiz(); }
@@ -1793,7 +1798,9 @@
       else if (b.dataset.kopyala && s) navigator.clipboard.writeText(s.metin).then(() => bildir('Metin kopyalandı. Instagram\'da açıklama kısmına yapıştır.'), () => prompt('Metni seçip kopyala:', s.metin));
       else if (b.dataset.yeni && s) soGuncelle(s.id, { durum: b.dataset.yeni }, b.dataset.yeni === 'atlandi' ? 'Bu gün atlandı, post paylaşılmayacak.' : 'Post yeniden sıraya alındı.');
     });
+    SO.el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('label[role=button]')) { e.preventDefault(); e.target.click(); } });
     SO.el.addEventListener('change', (e) => {
+      if (e.target.dataset.vdyuk) return vdSec(e.target);
       const f = [...(e.target.files || [])]; if (!f.length) return;
       const kay = e.target.id === 'soDosya' && f.filter((x) => !/\.(mp4|mov)$/i.test(x.name)).length > 1 &&
         confirm(f.length + ' görsel seçtin. Hepsi TEK bir kaydırmalı post olsun mu?\n\nTamam: tek kaydırmalı post\nİptal: her biri ayrı gün');
@@ -2046,7 +2053,8 @@
   function soCiz() {
     if (!SO.el || !S.ekip) return;
     const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
-    if (!SO.hesap) { SO.el.innerHTML = soHesaplar(); return; }
+    if (!SO.hesap) { SO.el.innerHTML = soHesaplar() + vdGiris(); return; }
+    if (SO.hesap === 'video') { SO.el.innerHTML = vdCiz(); return; }
     const yon = S.ekip.rol === 'yonetici', b = soBugun(), genis = soGenis(), h = SO_HESAP.find((x) => x.id === SO.hesap) || SO_HESAP[0], bolum = SO.bolum || 'gonderi';
     const aktif = SO.satirlar.filter((x) => x.durum !== 'atlandi');
     const dolu = new Set(aktif.filter((x) => x.tarih >= b && x.tarih < soGunEkle(b, 30) && x.durum === 'bekliyor' && x.tur !== 'reels').map((x) => x.tarih)).size;
@@ -2074,6 +2082,235 @@
     SO.el.innerHTML = ht;
     if (bolum === 'gorev') { SO.el.appendChild(SO.tk); soTakipCiz(); }   // yapılacaklar kendi başına çizilir
     if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
+  }
+
+  /* ---------------- Videolar (2026-12-25): ham çekim -> Google Drive -> kurgu -> bitmiş video -> link ----------------
+     Kapı: 'video-drive' bulut fonksiyonu (yalnız yönetici). Dosya fonksiyondan geçmez, tarayıcı Drive ile doğrudan konuşur. */
+  const VD = { d: null, yuk: null, sira: [], durum: '', indir: null };
+  const VD_PARCA = 16 * 1024 * 1024;   // Drive kuralı: 256 KB'ın katı
+  const vdBoy = (b) => (b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' GB' : Math.max(1, Math.round(b / 2 ** 20)) + ' MB');
+  const vdBekle = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function vdApi(islem, g) {
+    if (DEMO) return vdDemo(islem, g || {});
+    const o = await S.db.auth.getSession();
+    let r;
+    try { r = await fetch(C.url + '/functions/v1/video-drive', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, Authorization: 'Bearer ' + (o.data.session || {}).access_token }, body: JSON.stringify({ islem, ...g }) }); }
+    catch (e) { throw new Error('İnternet bağlantısı yok.'); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.hata === 'bagli_degil' ? 'Google Drive bağlı değil.' : d.hata || 'Drive cevap vermedi.');
+    return d;
+  }
+  function vdDemo(islem, g) {
+    if (!VD.demo) {
+      const b = soBugun(), f = (id, is_id, tur, ad, boyut, ek) => ({ id, is_id, tur, ad, boyut, durum: 'tamam', link: false, sor: soGunEkle(b, 9), eklenme: soGunEkle(b, -6) + 'T12:00:00Z', drive_id: 'demo', ...ek });
+      VD.demo = { bagli: true, alan: { dolu: 9.4e9, toplam: 15 * 1024 ** 3 }, isler: [{ id: 'b', ad: 'Marina gece çekimi' }, { id: 'a', ad: 'Yeni yıla burada girme' }],
+        dosyalar: [f('1', 'b', 'ham', 'IMG_4401.MOV', 1.86e9), f('2', 'b', 'ham', 'IMG_4402.MOV', 6.4e8), f('3', 'a', 'ham', 'IMG_4394.MOV', 2.3e9, { sor: b, eklenme: soGunEkle(b, -15) + 'T12:00:00Z' }), f('4', 'a', 'hazir', 'yeni-yil-son.mp4', 4.8e7, { link: true })] };
+    }
+    const D = VD.demo, d = D.dosyalar.find((x) => x.id === g.id);
+    if (islem === 'basla') { const is_id = g.is_id || 'i' + Date.now(), id = 'd' + Date.now(); if (!g.is_id) D.isler.unshift({ id: is_id, ad: g.is_ad }); D.dosyalar.push({ id, is_id, tur: g.tur, ad: g.ad, boyut: g.boyut, durum: 'yukleniyor', sor: soGunEkle(soBugun(), 15), eklenme: new Date().toISOString() }); return { id, is_id, oturum: 'demo' }; }
+    if (islem === 'bitir') d.durum = 'tamam';
+    if (islem === 'link') d.link = g.ac;
+    if (islem === 'ertele') d.sor = soGunEkle(soBugun(), 15);
+    if (islem === 'sil') { D.dosyalar = D.dosyalar.filter((x) => x !== d); D.isler = D.isler.filter((x) => D.dosyalar.some((y) => y.is_id === x.id)); }
+    if (islem === 'indir' || islem === 'bagla') throw new Error('Demoda bu işlem yapılmaz.');
+    return islem === 'liste' ? { ...D } : {};
+  }
+  async function vdYukle() {
+    try { VD.d = await vdApi('liste'); VD.hata = ''; } catch (e) { VD.hata = e.message; }
+    if (S.sekme === 'ozet') ciz(); else vdYenile();
+  }
+  const vdYenile = () => { if (SO.el && (SO.hesap === 'video' || !SO.hesap)) soCiz(); };
+  const vdSoy = (t) => { VD.durum = t; vdYenile(); };
+  // Silinsin mi diye sorulacak hamlar: 15 günü dolanlar; alan %80'i geçtiyse bütün hamlar (en eskiden)
+  const vdDolu = () => !!(VD.d && VD.d.alan && VD.d.alan.toplam && VD.d.alan.dolu / VD.d.alan.toplam >= 0.8);
+  const vdSor = () => (VD.d ? VD.d.dosyalar.filter((x) => x.tur === 'ham' && x.durum === 'tamam' && x.sor <= soBugun()) : []);
+
+  // Bir parçayı gönderir; XHR: yükleme yüzdesi fetch'te yok
+  const vdGonder = (oturum, govde, aralik, ilerle) => new Promise((ok, hata) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', oturum);
+    x.setRequestHeader('Content-Range', aralik);
+    if (ilerle) x.upload.onprogress = (e) => ilerle(e.loaded);
+    x.onload = () => ok({ kod: x.status, aralik: x.getResponseHeader('Range') });
+    x.onerror = x.ontimeout = () => hata(new Error('ag'));
+    x.timeout = 10 * 60000;
+    x.send(govde);
+  });
+  /* Kaldığı yerden sürer: önce Drive'a "kaç bayt sende?" diye sorar. Kopunca bekleyip aynı yerden dener.
+     Döner: true = bitti, false = yükleme adresi ölmüş (yenisi alınmalı). */
+  async function vdParcala(oturum, f, ilerle) {
+    let yer = -1, kotu = 0;   // yer -1: Drive'daki yer bilinmiyor, sor
+    for (;;) {
+      let r;
+      try {
+        const son = Math.min(yer + VD_PARCA, f.size);
+        r = yer < 0 || yer >= f.size ? await vdGonder(oturum, null, 'bytes */' + f.size)
+          : await vdGonder(oturum, f.slice(yer, son), 'bytes ' + yer + '-' + (son - 1) + '/' + f.size, (b) => ilerle(Math.min(yer + b, f.size)));
+      } catch (e) { r = { kod: 0 }; }
+      if (r.kod === 200 || r.kod === 201) return true;
+      if (r.kod === 308) {
+        const m = /-(\d+)$/.exec(r.aralik || ''), yeni = m ? +m[1] + 1 : 0;
+        if (yeni > yer) { yer = yeni; kotu = 0; ilerle(yer); continue; }
+      } else if (r.kod >= 400 && r.kod < 500 && r.kod !== 408 && r.kod !== 429) return false;
+      if (++kotu > 10) throw new Error('Bağlantı koptu. Aynı videoyu yeniden seç, kaldığı yerden sürer.');
+      await vdBekle(Math.min(2 ** kotu, 30) * 1000);
+      yer = -1;
+    }
+  }
+  async function vdSec(kutu) {
+    const f = [...kutu.files], tur = kutu.dataset.vdyuk, is_id = kutu.dataset.vdis || null;
+    kutu.value = '';
+    if (!f.length) return;
+    let is_ad;
+    if (!is_id) {
+      is_ad = prompt('Bu çekime bir ad ver:', 'Çekim ' + soTarihKisa(soBugun()));
+      if (is_ad === null) return;
+    }
+    const grup = { is_id, is_ad };   // aynı seçimdeki dosyalar tek işte toplanır
+    VD.sira.push(...f.map((x) => ({ f: x, tur, grup })));
+    if (!VD.yuk) vdSirala();
+  }
+  async function vdSirala() {
+    let kilit = null, biten = 0;
+    const kal = async () => { try { kilit = await navigator.wakeLock.request('screen'); } catch (e) { /* desteklemeyen cihaz: ekran kapanabilir */ } };
+    const gorun = () => { if (!document.hidden) kal(); };   // ekran kilidi, sayfa gizlenince kendiliğinden düşer
+    const uyar = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', uyar); document.addEventListener('visibilitychange', gorun); kal();
+    const hatalar = [];
+    while (VD.sira.length) {
+      const s = VD.sira.shift(), f = s.f;
+      VD.yuk = { ad: f.name, oran: 0, kalan: VD.sira.length }; VD.durum = ''; vdYenile();
+      try {
+        const g = { is_id: s.grup.is_id, is_ad: s.grup.is_ad, tur: s.tur, ad: f.name, boyut: f.size, mime: f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : 'video/mp4') };
+        let o = await vdApi('basla', g);
+        s.grup.is_id = o.is_id; VD.yuk.id = o.id;
+        const ilerle = (b) => { VD.yuk.oran = Math.floor(b / f.size * 100); vdOran(); };
+        if (DEMO) { for (let b = 0; b <= 10; b++) { ilerle(f.size * b / 10); await vdBekle(120); } }
+        else if (!await vdParcala(o.oturum, f, ilerle)) {
+          o = await vdApi('basla', { ...g, is_id: o.is_id, yeni: true });
+          if (!await vdParcala(o.oturum, f, ilerle)) throw new Error('Drive yüklemeyi kabul etmedi.');
+        }
+        await vdApi('bitir', { id: o.id });
+        biten++;
+      } catch (e) { hatalar.push(f.name + ': ' + e.message); }
+    }
+    VD.yuk = null;
+    window.removeEventListener('beforeunload', uyar); document.removeEventListener('visibilitychange', gorun);
+    if (kilit) kilit.release().catch(() => {});
+    VD.durum = [biten ? biten + ' video Drive\'a yüklendi.' : '', ...hatalar].filter(Boolean).join(' ');
+    vdYukle();
+  }
+  function vdOran() {
+    const e = $('vdOran'); if (!e) return;
+    e.querySelector('i').style.width = VD.yuk.oran + '%'; e.querySelector('b').textContent = '%' + VD.yuk.oran;
+    e.setAttribute('aria-valuenow', VD.yuk.oran);
+  }
+  async function vdIndir(d) {
+    if (VD.indir) return bildir('Önce süren indirme bitsin.');
+    if (!window.showSaveFilePicker || window.ReactNativeWebView) {   // telefon: küçük dosya bağlantıyla iner
+      const r = await vdApi('indir', { id: d.id });
+      location.href = r.adres;
+      return bildir('İniyor. İndirilenler\'de bulursun.');
+    }
+    // Bilgisayar: doğrudan seçilen klasöre yazılır, belleği doldurmaz; koparsa kaldığı yerden sürer
+    let hedef;
+    try { hedef = await window.showSaveFilePicker({ suggestedName: d.ad }); } catch (e) { return; }   // vazgeçti
+    VD.indir = { id: d.id, oran: 0 };
+    const yaz = await hedef.createWritable();
+    try {
+      let k = await vdApi('indir', { id: d.id, dogrudan: true }), yer = 0, kotu = 0;
+      while (yer < d.boyut) {
+        try {
+          const r = await fetch(k.adres, { headers: { Authorization: 'Bearer ' + k.anahtar, ...(yer ? { Range: 'bytes=' + yer + '-' } : {}) } });
+          if (r.status !== (yer ? 206 : 200)) { const e = new Error('kod'); e.kod = r.status; throw e; }
+          for (const o = r.body.getReader(); ;) {
+            const { done, value } = await o.read();
+            if (done) break;
+            await yaz.write(value); yer += value.length; kotu = 0;
+            const oran = Math.floor(yer / d.boyut * 100);
+            if (oran !== VD.indir.oran) { VD.indir.oran = oran; const b = SO.el.querySelector('[data-vd="indir"][data-vid="' + d.id + '"]'); if (b) b.textContent = 'İniyor %' + oran; }
+          }
+        } catch (e) {
+          if (e.name === 'QuotaExceededError') throw new Error('Bilgisayarda yer kalmadı.');
+          if (++kotu > 8) throw new Error('İndirme koptu, yeniden dene.');
+          await vdBekle(Math.min(2 ** kotu, 30) * 1000);
+          if (e.kod === 401 || e.kod === 403) k = await vdApi('indir', { id: d.id, dogrudan: true });
+        }
+      }
+      await yaz.close();
+      vdSoy(d.ad + ' indirildi.');
+    } catch (e) { await yaz.abort().catch(() => {}); throw e; }
+    finally { VD.indir = null; vdYenile(); }
+  }
+  const vdLink = (d) => 'https://drive.google.com/file/d/' + encodeURIComponent(d.drive_id) + '/view';
+  async function vdPaylas(d) {
+    if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ url: vdLink(d) }); } catch (e) { if (e.name === 'AbortError') return; } }
+    navigator.clipboard.writeText(vdLink(d)).then(() => bildir('Link kopyalandı.'), () => prompt('Linki seçip kopyala:', vdLink(d)));
+  }
+  async function vdBas(b) {
+    const is = b.dataset.vd, d = VD.d && VD.d.dosyalar.find((x) => x.id === b.dataset.vid);
+    try {
+      if (is === 'bagla') { location.href = (await vdApi('bagla')).adres; return; }
+      if (is === 'yenile') return vdYukle();
+      if (!d) return;
+      if (is === 'indir') return await vdIndir(d);
+      if (is === 'paylas') return await vdPaylas(d);
+      if (is === 'link') {
+        if (!confirm('Bu videonun linki açılsın mı?\n\nLinke sahip olan herkes "' + d.ad + '" videosunu izleyip indirebilir. Ham çekimler ve diğer videolar görünmez. İstediğin an kapatabilirsin.')) return;
+        b.disabled = true; await vdApi('link', { id: d.id, ac: true }); d.link = true; vdSoy('Link açıldı.');
+      } else if (is === 'kapat') { b.disabled = true; await vdApi('link', { id: d.id, ac: false }); d.link = false; vdSoy('Link kapatıldı, artık açılmaz.'); }
+      else if (is === 'ertele') { b.disabled = true; await vdApi('ertele', { id: d.id }); vdSoy('Tamam, 15 gün sonra yeniden sorulur.'); return vdYukle(); }
+      else if (is === 'sil') {
+        const bitmis = VD.d.dosyalar.some((x) => x.is_id === d.is_id && x.tur === 'hazir' && x.durum === 'tamam');
+        if (!confirm('"' + d.ad + '" Drive\'dan KALICI silinsin mi? Geri alınamaz.' + (d.tur === 'ham' ? (bitmis ? '' : '\n\nDİKKAT: Bu işin bitmiş videosu henüz yüklenmemiş.') + '\n\nTelefonundaki asıl çekime dokunulmaz.' : d.link ? '\n\nVerdiğin link de çalışmaz olur.' : ''))) return;
+        b.disabled = true; await vdApi('sil', { id: d.id }); vdSoy(d.ad + ' silindi.'); return vdYukle();
+      }
+    } catch (e) { vdSoy(e.message); }
+  }
+  function vdSatir(d) {
+    const dg = (is, ad, ek) => '<button class="vd-d' + (ek || '') + '" data-vd="' + is + '" data-vid="' + esc(d.id) + '">' + ad + '</button>';
+    const suruyor = VD.yuk && VD.yuk.id === d.id, soru = vdSor().includes(d);
+    return '<div class="vd-dosya' + (soru ? ' soru' : '') + '"><div class="vd-ad"><b>' + esc(d.ad) + '</b><small>' + vdBoy(d.boyut) + ', ' + esc(soTarihKisa(String(d.eklenme).slice(0, 10))) + (d.link ? ', link açık' : '') + '</small></div>' +
+      (d.durum !== 'tamam' ? (suruyor ? '<p class="vd-not">Yükleniyor</p>' : '<p class="vd-not">Yarım kaldı. Aynı videoyu yeniden seç, kaldığı yerden sürer.</p><div class="vd-ds">' + dg('sil', 'Sil', ' kirmizi') + '</div>')
+        : (soru ? '<p class="vd-not">Bu ham video 15 gündür Drive\'da. Silinsin mi?</p>' : '') + '<div class="vd-ds">' +
+          dg('indir', VD.indir && VD.indir.id === d.id ? 'İniyor %' + VD.indir.oran : 'İndir') +
+          (d.tur === 'hazir' ? (d.link ? dg('paylas', 'Linki gönder', ' ana') + dg('kapat', 'Linki kapat') : dg('link', 'Link ver', ' ana')) : '') +
+          (soru ? dg('ertele', '15 gün daha kalsın') : '') + dg('sil', 'Sil', ' kirmizi') + '</div>') + '</div>';
+  }
+  const vdSecici = (yazi, tur, is_id, sinif) => '<label class="' + sinif + '" tabindex="0" role="button">' + yazi + '<input type="file" accept="video/*" multiple hidden data-vdyuk="' + tur + '"' + (is_id ? ' data-vdis="' + esc(is_id) + '"' : '') + '></label>';
+  function vdCiz() {
+    const d = VD.d;
+    let h = '<div class="kart vd-ust"><button class="so-cik" data-hesapcik="1">‹ Sosyal</button><h2>Videolar</h2>';
+    if (d && d.bagli) {
+      const y = d.alan.toplam ? Math.round(d.alan.dolu / d.alan.toplam * 100) : 0;
+      h += '<p>Ham çekimi telefondan yükle, bilgisayardan indir, kurgu bitince son halini aynı işe koy.</p>' + vdSecici('Ham video yükle', 'ham', null, 'btn yesil vd-yukle') +
+        (d.alan.toplam ? '<div class="vd-alan' + (vdDolu() ? ' dolu' : '') + '"><span><i style="width:' + Math.min(y, 100) + '%"></i></span><small>Drive\'ın ' + vdBoy(d.alan.toplam) + ' alanından ' + vdBoy(d.alan.dolu) + ' dolu' + (vdDolu() ? '. Yer azaldı, bitmiş işlerin hamlarını silebilirsin.' : '') + '</small></div>' : '');
+    }
+    if (VD.yuk) h += '<div class="vd-yuk"><small>' + esc(VD.yuk.ad) + ' yükleniyor' + (VD.sira.length ? ', sırada ' + VD.sira.length + ' video var' : '') + '. Bu ekranı açık tut.</small><div id="vdOran" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + VD.yuk.oran + '" aria-label="Yükleme"><span><i style="width:' + VD.yuk.oran + '%"></i></span><b>%' + VD.yuk.oran + '</b></div></div>';
+    if (VD.durum || VD.hata) h += '<p role="status" class="so-durum">' + esc(VD.durum || VD.hata) + '</p>';
+    if (VD.hata) h += '<button class="btn" data-vd="yenile" style="margin-top:10px">Yeniden dene</button>';
+    h += '</div>';
+    if (!d) return h + (VD.hata ? '' : '<div class="kart so-bos">Yükleniyor…</div>');
+    if (!d.bagli) h += '<div class="kart"><h2>Google Drive bağlı değil</h2><p>Bir kez bağlaman yeter. Açılan Google sayfasında Şoför Bey hesabını seçip izin ver. Kokpit yalnız kendi yüklediği videoları görür.</p><button class="btn yesil" data-vd="bagla">Google Drive\'a bağlan</button></div>';
+    else if (!d.isler.length) h += '<div class="kart so-bos">Henüz video yok. İlk ham çekimini yukarıdan yükle.</div>';
+    return h + d.isler.map((s) => {
+      const l = d.dosyalar.filter((x) => x.is_id === s.id), ham = l.filter((x) => x.tur === 'ham'), son = l.filter((x) => x.tur === 'hazir');
+      return '<section class="kart vd-is"><h2>' + esc(s.ad) + '</h2>' +
+        '<h3>Bitmiş video</h3>' + (son.map(vdSatir).join('') || '<p class="vd-not">Kurgu bekleniyor</p>') + (d.bagli ? vdSecici(son.length ? 'Yeni sürüm yükle' : 'Bitmiş videoyu yükle', 'hazir', s.id, 'vd-d vd-ek') : '') +
+        '<h3>Ham çekim</h3>' + (ham.map(vdSatir).join('') || '<p class="vd-not">Ham çekim silinmiş</p>') + (d.bagli ? vdSecici('Ham ekle', 'ham', s.id, 'vd-d vd-ek') : '') + '</section>';
+    }).join('');
+  }
+  function vdGiris() {
+    if (S.ekip.rol !== 'yonetici') return '';
+    const d = VD.d, bekleyen = d ? d.isler.filter((s) => !d.dosyalar.some((x) => x.is_id === s.id && x.tur === 'hazir')).length : 0, sor = vdSor().length;
+    return '<button class="kart vd-giris" data-hesap="video"><span><b>Videolar</b><small>' + (sor ? sor + ' ham video için karar bekleniyor' : bekleyen ? bekleyen + ' iş kurgu bekliyor' : 'Ham çekim yükle, indir, link ver') + '</small></span><i aria-hidden="true">›</i></button>';
+  }
+  const VD_DONUS = { baglandi: 'Google Drive bağlandı. Artık video yükleyebilirsin.', yanlishesap: 'Başka bir Google hesabı seçildi. Yeniden bağlan ve Şoför Bey hesabını seç.', vazgecildi: 'Google izni verilmedi, Drive bağlanmadı.', izinyok: 'Drive izni eksik kaldı. Yeniden bağlan ve izin kutusunu işaretle.', sure: 'Bağlanma süresi doldu, yeniden dene.' };
+  function vdBasla() {
+    if (S.ekip.rol !== 'yonetici') return;
+    const k = new URLSearchParams(location.search).get('drive');
+    if (Object.hasOwn(VD_DONUS, k || '')) { VD.durum = VD_DONUS[k]; SO.hesap = 'video'; history.replaceState(null, '', location.pathname); sekmeAc('sosyal'); }
+    vdYukle();
   }
 
   /* ---------------- v3 Kayıtlar: arama + uygulama bildirimi ----------------
@@ -2433,6 +2670,7 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ofis_durum' }, () => { if (OF.el) ofYukle(); })
       .subscribe();
     soYukle();
+    vdBasla();
     // Canlı bağlantı koparsa diye yedek yenileme + süreleri güncel tut
     setInterval(() => { if (!document.hidden) durumYukle(); }, 20000);
     setInterval(() => { if (!document.hidden) komutlariYukle(); }, 15000);
