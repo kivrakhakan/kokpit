@@ -2117,7 +2117,8 @@
   }
   async function vdYukle() {
     try { VD.d = await vdApi('liste'); VD.hata = ''; } catch (e) { VD.hata = e.message; }
-    if (S.sekme === 'ozet') ciz(); else vdYenile();
+    vdYenile();   // v2'de S.sekme 'ozet' kalır ama Videolar açık olabilir
+    if (S.sekme === 'ozet') ciz();
   }
   const vdYenile = () => { if (SO.el && (SO.hesap === 'video' || !SO.hesap)) soCiz(); };
   const vdSoy = (t) => { VD.durum = t; vdYenile(); };
