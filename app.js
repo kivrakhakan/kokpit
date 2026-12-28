@@ -1614,7 +1614,7 @@
   async function soYukle() {
     if (DEMO) { if (!SO.satirlar.length) SO.satirlar = soDemo(); }
     else if (S.db) {
-      const r = await S.db.from('sosyal_kuyruk').select('id,tarih,saat,tur,dosyalar,metin,durum,hata,erisim,paylasma').order('tarih').order('saat');
+      const r = await S.db.from('sosyal_kuyruk').select('id,tarih,saat,tur,dosyalar,metin,durum,hata,erisim,paylasma,hikaye').order('tarih').order('saat');
       if (r.error) SO.durum = 'Takvim okunamadı. Sayfayı yenile.'; else SO.satirlar = r.data;
     }
     if (SO.el) { if (soYaziyor()) SO.bekleyen = true; else soCiz(); }   // yazılırken arka plan yenilemesi bekler
@@ -1793,6 +1793,7 @@
         SO.secili = g; SO.ay = g.slice(0, 7); soGuncelle(s.id, { tarih: g }, 'Post ' + g.split('-').reverse().join('.') + ' gününe taşındı.');
       }
       else if (b.dataset.sondaki && s) soSondaki(s);
+      else if (b.dataset.paylas && s) soPaylas(s, b.dataset.paylas);
       else if (b.dataset.indir && s) soIndir(s, b);
       else if (b.dataset.seyrelt) soSeyrelt();
       else if (b.dataset.kopyala && s) navigator.clipboard.writeText(s.metin).then(() => bildir('Metin kopyalandı. Instagram\'da açıklama kısmına yapıştır.'), () => prompt('Metni seçip kopyala:', s.metin));
@@ -1856,6 +1857,33 @@
     }
     files.forEach((f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); });
   }
+  // Tuşla doğrudan Instagram'a (2026-12-28): 'sosyal' bulut fonksiyonu, yalnız yönetici. Kendiliğinden paylaşım yok.
+  const SO_HEDEF = { gonderi: 'gönderi', reels: 'Reels', hikaye: 'hikâye' };
+  const soYarim = (s) => s.durum === 'gonderiliyor' && Date.now() - Date.parse(s.paylasma) > 5 * 60000;   // bağlantı kopup yarım kalan gönderim
+  function soPaylasTus(s) {
+    if (SO.hesap !== 'ig') return '';   // Facebook görünümünde çıkmasın: tuş yalnız Instagram'a gönderir
+    const t = (hedef, ad) => '<button class="btn yesil" data-paylas="' + hedef + '" data-id="' + esc(s.id) + '"' + (SO.giden ? ' disabled' : '') + '>' + (SO.giden === s.id + hedef ? 'Gönderiliyor…' : ad) + '</button>';
+    const ana = ['bekliyor', 'atlandi', 'hata'].includes(s.durum) || soYarim(s);
+    const h = (ana ? (s.tur === 'reels' ? t('reels', 'Reels olarak paylaş') : t('gonderi', 'Gönderi olarak paylaş')) : '') + (s.tur === 'kaydirmali' ? '' : t('hikaye', 'Hikâyede paylaş'));
+    return h && '<div class="so-islem">' + h + (ana ? '<label class="so-bilgi" style="display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" style="width:20px;height:20px;margin:0;flex:none" data-yz="' + esc(s.id) + '" checked>Yapay zekâ etiketi koy</label>' : '') + '</div>';
+  }
+  async function soPaylas(s, hedef) {
+    if (SO.giden) return;
+    const kutu = SO.el.querySelector('[data-yz="' + s.id + '"]'), yz = hedef !== 'hikaye' && !!(kutu && kutu.checked);
+    if (!confirm('Instagram\'da ŞİMDİ ' + SO_HEDEF[hedef] + ' olarak paylaşılsın mı?' +
+      (hedef === 'hikaye' ? '\n\nHikâyeye metin ve bağlantı eklenmez.' + (s.hikaye ? '\nBu içerik daha önce hikâyede paylaşıldı.' : '')
+        : '\n\nYapay zekâ etiketi: ' + (yz ? 'açık' : 'KAPALI') + (s.metin ? '' : '\nDikkat: metin yok, yazısız gider.') +
+          (s.durum === 'bekliyor' && s.tarih >= soBugun() ? '' : '\nDikkat: bu içerik daha önce elle paylaşılmış olabilir, önce Instagram\'a bak.')))) return;
+    if (DEMO) { if (hedef === 'hikaye') s.hikaye = new Date().toISOString(); else s.durum = 'paylasildi'; SO.durum = 'Demo: gerçek paylaşım yapılmadı.'; return soCiz(); }
+    SO.giden = s.id + hedef; SO.durum = 'Instagram\'a gönderiliyor. Video birkaç dakika sürebilir.'; soCiz();
+    try {
+      const o = await S.db.auth.getSession();
+      const r = await fetch(C.url + '/functions/v1/sosyal', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, Authorization: 'Bearer ' + (o.data.session || {}).access_token }, body: JSON.stringify({ islem: 'paylas', id: s.id, hedef, yz }) });
+      const d = await r.json();
+      SO.durum = d.tamam ? 'Instagram\'da ' + SO_HEDEF[hedef] + ' olarak paylaşıldı.' : 'Paylaşılamadı. ' + (d.hata || 'Sunucu cevap vermedi (' + r.status + '). Önce Instagram\'a bak.');
+    } catch (e) { SO.durum = 'Bağlantı koptu. Tekrar denemeden önce Instagram\'da çıkıp çıkmadığına bak.'; }
+    SO.giden = null; await soYukle(); soCiz();
+  }
   function soAyrinti() {
     const yon = S.ekip.rol === 'yonetici', g = SO.secili;
     if (!g) return '<div class="so-bos">Bir güne dokun, o günün postu burada açılır.</div>';
@@ -1874,8 +1902,10 @@
         (SO.duzenle === s.id
           ? '<textarea rows="7" maxlength="2200" aria-label="Post metni">' + esc(s.metin) + '</textarea><div class="ikili"><button class="btn yesil" data-kaydet="1" data-id="' + esc(s.id) + '">Kaydet</button><button class="btn" data-vazgec="1">Vazgeç</button></div>'
           : '<div class="so-metin' + (s.metin ? '' : ' yok') + '">' + (s.metin ? esc(s.metin) : 'Metin yok. Bu haliyle yazısız paylaşılır.') + '</div>') +
-        // elle paylaşım (Meta bağlanana kadar): Cio telefondan indirip Instagram'a kendisi atar
-        '<div class="so-islem"><button class="btn yesil" data-indir="1" data-id="' + esc(s.id) + '">' + (s.tur === 'reels' ? 'Videoyu' : s.dosyalar.length > 1 ? 'Görselleri (' + s.dosyalar.length + ')' : 'Görseli') + ' indir / Instagram\'a gönder</button>' +
+        (s.hikaye ? '<p class="so-bilgi">Hikâyede paylaşıldı: ' + new Date(s.hikaye).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</p>' : '') +
+        (yon && SO.duzenle !== s.id ? soPaylasTus(s) : '') +
+        // yedek yol: indirip Instagram'a elle atmak (şarkı ya da bağlantı çıkartması gerekiyorsa)
+        '<div class="so-islem"><button class="btn" data-indir="1" data-id="' + esc(s.id) + '">' + (s.tur === 'reels' ? 'Videoyu' : s.dosyalar.length > 1 ? 'Görselleri (' + s.dosyalar.length + ')' : 'Görseli') + ' indir</button>' +
         (s.metin ? '<button class="btn" data-kopyala="1" data-id="' + esc(s.id) + '">Metni kopyala</button>' : '') + '</div>' +
         (de && SO.duzenle !== s.id ? '<div class="so-islem">' +
           '<button class="btn" data-duzenle="1" data-id="' + esc(s.id) + '">Metni düzelt</button>' +
