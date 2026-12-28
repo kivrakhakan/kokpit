@@ -1990,7 +1990,7 @@
     const degis = () => {
       if (d.hesap) { SO.hesap = d.hesap; SO.bolum = 'gonderi'; SO.secili = null; }
       else if (d.hesapcik) { SO.hesap = null; SO.secili = null; }
-      else if (d.bolum) { SO.bolum = d.bolum; SO.secili = null; if (d.bolum === 'istatistik') siYukle(); }
+      else if (d.bolum) { SO.bolum = d.bolum; SO.secili = null; if (d.bolum === 'istatistik') siYukle(); if (d.bolum === 'reklam') reYukle(); }
       else if (d.gonderi) { SO.secili = d.gonderi; SO.ay = d.gonderi.slice(0, 7); SO.duzenle = null; SO.durum = ''; }
       soCiz();
     };
@@ -2080,6 +2080,74 @@
     });
     return h + '<p class="so-bilgi">' + (guncel ? 'Son güncelleme: ' + esc(new Date(guncel).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })) + '. ' : '') + 'Instagram son iki günün sayılarını sonradan düzeltebilir. Paylaşım sayılarına reklam dahil değildir.</p>';
   }
+  /* Reklam tablosu (2026-12-28): sekme her açıldığında 'sosyal' bulut fonksiyonu Meta'dan okur; hiçbir şeyi değiştirmez, yalnız yönetici. */
+  async function reYukle() {
+    if (SO.reBekle) return;
+    SO.reBekle = true;
+    try { SO.re = SO.re || JSON.parse(sessionStorage.getItem('sb_reklam')); } catch (e) { /* kayıt yok */ }   // Meta cevap vermezse son bilinen görünür
+    let hata = '';
+    try {
+      if (DEMO) SO.re = reDemo();
+      else {
+        const o = await S.db.auth.getSession();
+        const r = await fetch(C.url + '/functions/v1/sosyal', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, Authorization: 'Bearer ' + (o.data.session || {}).access_token }, body: JSON.stringify({ islem: 'reklam' }) });
+        const d = await r.json();
+        if (d.kampanyalar) { SO.re = d; try { sessionStorage.setItem('sb_reklam', JSON.stringify(d)); } catch (e) { /* yer yok */ } }
+        else hata = d.hata || 'Sunucu cevap vermedi (' + r.status + ').';
+      }
+    } catch (e) { hata = 'Bağlantı kurulamadı.'; }
+    SO.reHata = hata; SO.reBekle = false;
+    if (SO.bolum === 'reklam' && SO.el) soCiz();
+  }
+  function reDemo() {
+    const r = (ad, set, x) => ({ ad: 'Yeni yıla burada girme - ' + ad, durum: 'ACTIVE', basla: new Date(Date.now() - 36e5).toISOString(), bitis: new Date(Date.now() + 3 * 864e5).toISOString(), set, butce: 775, gunluk: 0, ...x });
+    return { an: new Date().toISOString(), kampanyalar: [{ ad: 'Yılbaşı 2027 - Kuşadası', toplam: { harcama: 83.3, gosterim: 1967, kisi: 1702, tik: 41 }, reklamlar: [
+      r('Android', '1', { harcama: 49.18, gosterim: 1318, kisi: 1232, tik: 32, saniye: 4, yari: 40, son: 10 }), r('iPhone', '2', { harcama: 34.12, gosterim: 649, kisi: 529, tik: 9, saniye: 3, yari: 25, son: 5 })] }] };
+  }
+  const reTL = (v) => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: Number.isInteger(+v) ? 0 : 2, maximumFractionDigits: 2 }) + '\u00a0TL';
+  const reOran = (v) => Number(v).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+  const reZaman = (v) => esc(new Date(v).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }));
+  const RE_DURUM = { ACTIVE: 'Yayında', PENDING_REVIEW: 'İncelemede', IN_PROCESS: 'Hazırlanıyor', PAUSED: 'Durduruldu', ADSET_PAUSED: 'Durduruldu', CAMPAIGN_PAUSED: 'Durduruldu', DISAPPROVED: 'Reddedildi', WITH_ISSUES: 'Sorun var', PENDING_BILLING_INFO: 'Ödeme bilgisi bekliyor', ARCHIVED: 'Arşivde', DELETED: 'Silindi' };
+  function reKampanya(k) {
+    const l = k.reklamlar, tek = l.length === 1, simdi = Date.now(), t = { ...k.toplam };
+    const setler = [...new Map(l.map((x) => [x.set, x])).values()];   // aynı setteki reklamlar tek bütçeyi paylaşır
+    t.butce = setler.every((x) => x.butce) ? setler.reduce((a, x) => a + x.butce, 0) : 0;
+    ['yari', 'son'].forEach((a) => { t[a] = l.reduce((n, x) => n + x[a], 0); });
+    const kisa = (x) => x.ad.split(' - ').pop(), bitti = (x) => x.bitis && Date.parse(x.bitis) < simdi;
+    const sut = tek ? l : [...l, t];
+    const satir = (ad, f) => [ad, ...sut.map(f)];
+    const tablo = siTablo(['', ...l.map((x) => esc(kisa(x))), ...(tek ? [] : ['Toplam'])], [
+      satir('Durum', (x) => (x === t ? '' : bitti(x) ? 'Süresi bitti' : RE_DURUM[x.durum] || esc(x.durum))),
+      satir('Harcanan', (x) => reTL(x.harcama)),
+      satir('Bütçe', (x) => (x.butce ? reTL(x.butce) + '<small>%' + Math.round(x.harcama / x.butce * 100) + ' harcandı</small>' : x.gunluk ? reTL(x.gunluk) + '<small>günlük</small>' : '—')),
+      satir('Kaç kez gösterildi', (x) => siSayi(x.gosterim)),
+      satir('Kaç kişi gördü', (x) => siSayi(x.kisi)),
+      satir('Tıklama', (x) => siSayi(x.tik)),
+      satir('Bir tıklamanın maliyeti', (x) => (x.tik ? reTL(x.harcama / x.tik) : '—')),
+      satir('100 gösterimde tıklama', (x) => (x.gosterim ? reOran(x.tik / x.gosterim * 100) : '—')),
+      satir('Ortalama izleme', (x) => (x.saniye ? reOran(x.saniye) + ' sn' : '—')),
+      satir('Videonun yarısına gelen', (x) => siSayi(x.yari)),
+      satir('Sonuna kadar izleyen', (x) => siSayi(x.son))
+    ]);
+    // Yorum yalnız yeterli sayı varken karşılaştırma yapar; az veriyle yanlış karar verdirmesin
+    const y = [], ilk = Math.min(...l.map((x) => Date.parse(x.basla)).filter(Boolean)), bitis = l.map((x) => x.bitis).filter(Boolean).sort().pop();
+    if (simdi - ilk < 864e5) y.push('Reklam başlayalı bir gün olmadı, karar vermek için erken.');
+    const s = l.filter((x) => x.tik >= 10).sort((a, b) => a.harcama / a.tik - b.harcama / b.tik);
+    if (s.length > 1) {
+      const kat = (s[s.length - 1].harcama / s[s.length - 1].tik) / (s[0].harcama / s[0].tik);
+      y.push(kat >= 1.3 ? '<b>' + esc(kisa(s[0])) + '</b> daha verimli: ' + esc(kisa(s[s.length - 1])) + ' reklamında bir tıklama ' + reOran(kat) + ' kat pahalı.' : 'Tıklama maliyetleri birbirine yakın.');
+    } else if (!tek) y.push('Reklamları karşılaştırmak için tıklama sayısı henüz az.');
+    if (bitis) y.push((Date.parse(bitis) < simdi ? 'Bitti: ' : 'Bitiş: ') + reZaman(bitis) + '.');
+    return '<h3 class="so-baslik">' + esc(k.ad) + '</h3>' + tablo + '<p class="so-bilgi" style="margin-bottom:22px">' + y.join(' ') + '</p>';
+  }
+  function reCiz(d, hata, bekle) {
+    const ust = '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px"><p class="so-bilgi" role="status">' +
+      (bekle ? 'Meta\'dan okunuyor…' : (hata ? 'Güncellenemedi. ' + esc(hata) + ' ' : '') + (d ? (hata ? 'Aşağıdakiler eski: ' : 'Son güncelleme: ') + reZaman(d.an) : '')) + '</p>' +
+      '<button class="btn" data-bolum="reklam"' + (bekle ? ' disabled' : '') + '>Yenile</button></div>';
+    if (!d) return ust;
+    return ust + (d.kampanyalar.length ? d.kampanyalar.map(reKampanya).join('') : '<p class="so-bos">Yayınlanmış reklam yok.</p>') +
+      '<p class="so-bilgi">Tutarlara vergi dahil değildir. Tıklama, reklamdaki bağlantıya dokunmadır; uygulamayı kaç kişinin indirdiği burada görünmez. Meta sayıları biraz gecikmeli işler ve sonradan düzeltebilir.</p>';
+  }
   function soCiz() {
     if (!SO.el || !S.ekip) return;
     const t = SO.duzenle && SO.el.querySelector('textarea'), yazi = t && t.value;   // yarım kalan metin yeniden çizimde kaybolmasın
@@ -2098,7 +2166,7 @@
       (yon ? '<div class="so-ekle"><label class="btn yesil">+ Klasörden ekle<input id="soKlasor" type="file" webkitdirectory multiple hidden></label>' +
         '<label class="btn">+ Dosya ekle<input id="soDosya" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden></label><button class="btn" data-seyrelt="1">2 günde bire diz</button></div>' : '') +
       (SO.durum ? '<p role="status" class="so-durum">' + esc(SO.durum) + '</p>' : '') +
-      '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ...(DEMO && h.id === 'ig' /* canlıda gizli: Meta anahtarı ve yayın onayı bekliyor */ ? [['istatistik', 'İstatistik']] : []), ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
+      '<div class="so-sekmeler" role="tablist">' + [['gonderi', 'Gönderiler'], ['takvim', 'Takvim'], ...(DEMO && h.id === 'ig' /* canlıda gizli: Meta anahtarı ve yayın onayı bekliyor */ ? [['istatistik', 'İstatistik']] : []), ...(yon && h.id === 'ig' ? [['reklam', 'Reklam']] : []), ['gorev', 'Görevler' + (acik ? ' (' + acik + ')' : '')]].map(([k, ad]) =>
         '<button role="tab" aria-selected="' + (bolum === k) + '" data-bolum="' + k + '">' + ad + '</button>').join('') + '</div></div>';
     const ayrinti = (geri) => '<button class="btn so-geri" data-geri="1">← ' + geri + '</button><div class="kart">' + soAyrinti() + '</div>';
     if (bolum === 'gonderi') {
@@ -2109,6 +2177,7 @@
       else ht += SO.secili ? ayrinti('Takvim') : '<div class="kart">' + soTakvim() + '</div>';
     }
     if (bolum === 'istatistik') ht += '<div class="kart">' + siCiz(SO.ist) + '</div>';
+    if (bolum === 'reklam' && yon) ht += '<div class="kart">' + reCiz(SO.re, SO.reHata, SO.reBekle) + '</div>';
     SO.el.innerHTML = ht;
     if (bolum === 'gorev') { SO.el.appendChild(SO.tk); soTakipCiz(); }   // yapılacaklar kendi başına çizilir
     if (t && SO.duzenle) { const y = SO.el.querySelector('textarea'); if (y) y.value = yazi; }
