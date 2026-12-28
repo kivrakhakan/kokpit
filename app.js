@@ -2112,7 +2112,8 @@
     const l = k.reklamlar, tek = l.length === 1, simdi = Date.now(), t = { ...k.toplam };
     const setler = [...new Map(l.map((x) => [x.set, x])).values()];   // aynı setteki reklamlar tek bütçeyi paylaşır
     t.butce = setler.every((x) => x.butce) ? setler.reduce((a, x) => a + x.butce, 0) : 0;
-    ['yari', 'son'].forEach((a) => { t[a] = l.reduce((n, x) => n + x[a], 0); });
+    // Meta kampanya toplamını geriden veriyor (28.12 canlıda görüldü); yalnız kişi sayısı ondan alınır, o toplanamaz
+    ['harcama', 'gosterim', 'tik', 'yari', 'son'].forEach((a) => { t[a] = l.reduce((n, x) => n + x[a], 0); });
     const kisa = (x) => x.ad.split(' - ').pop(), bitti = (x) => x.bitis && Date.parse(x.bitis) < simdi;
     const sut = tek ? l : [...l, t];
     const satir = (ad, f) => [ad, ...sut.map(f)];
